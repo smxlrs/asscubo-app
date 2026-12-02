@@ -4,6 +4,8 @@ import type { UsageTransport } from './toolUsageTracker';
 export function createToolUsageTransport(): UsageTransport {
   const base = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  const validIds = (ids: unknown): ids is string[] =>
+    Array.isArray(ids) && ids.length <= 20 && ids.every(id => typeof id === 'string');
   async function rpc(name: string, token: string, body: object, signal: AbortSignal) {
     if (!base || !key) throw new Error('Analytics is not configured');
     const response = await fetchWithDeadline(`${base}/rest/v1/rpc/${name}`, {
@@ -22,8 +24,8 @@ export function createToolUsageTransport(): UsageTransport {
     },
     async send(token, snapshots, signal) {
       const result = await rpc('record_tool_usage', token, { p_sessions: snapshots }, signal);
-      if (typeof result?.enabled !== 'boolean' || !Array.isArray(result.accepted)
-        || result.accepted.length > 20 || result.accepted.some((id: unknown) => typeof id !== 'string')) {
+      if (typeof result?.enabled !== 'boolean' || !validIds(result.accepted)
+        || (result.rejected !== undefined && !validIds(result.rejected))) {
         throw new Error('Invalid analytics acknowledgment');
       }
       return result;

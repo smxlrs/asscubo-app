@@ -6,7 +6,7 @@ export type UsageSnapshot = {
 export type UsageContext = { userId: string | null; token: string | null; path: string; foreground: boolean };
 export type UsageTransport = {
   status(token: string, signal: AbortSignal): Promise<boolean>;
-  send(token: string, snapshots: UsageSnapshot[], signal: AbortSignal): Promise<{ enabled: boolean; accepted: string[] }>;
+  send(token: string, snapshots: UsageSnapshot[], signal: AbortSignal): Promise<{ enabled: boolean; accepted: string[]; rejected?: string[] }>;
 };
 type Visit = { id: string; tool: UsageTool; started: number; seen: number; duration: number; tick: number; paused: number | null };
 type Dependencies = { enabled: boolean; transport: UsageTransport; now?: () => number; monotonic?: () => number; makeId?: () => string };
@@ -51,10 +51,13 @@ export function createToolUsageTracker(deps: Dependencies) {
   };
   const stopCollection = () => { collecting = false; active = null; pending.clear(); };
 
-  return {
-    setContext(next: UsageContext) {
+  const tracker = {
+    setContext(next: UsageContext, flushOnTransition = false) {
       try {
         if (disposed || !deps.enabled) return;
+        const sameAccount = Boolean(next.userId && next.userId === context.userId && next.token);
+        const wasForeground = context.foreground;
+        const leavingTool = Boolean(active && active.tool !== usageToolForPath(next.path));
         if (next.userId !== context.userId) {
           generation++; request?.controller.abort(); request = null;
           stopCollection(); checkedAt = -Infinity; attemptedAt = -Infinity; retryAt = 0; failures = 0;
@@ -69,30 +72,37 @@ export function createToolUsageTracker(deps: Dependencies) {
         context = { ...next };
         if (!context.userId || !context.token) stopCollection();
         else start();
+        if (flushOnTransition && sameAccount) {
+          if (wasForeground && !next.foreground) void tracker.tick('background');
+          else if (next.foreground && (leavingTool || !wasForeground)) void tracker.tick('transition');
+        }
       } catch { /* Optional metrics may never propagate to navigation. */ }
     },
-    async tick() {
-      if (disposed || !deps.enabled || !context.foreground || !context.userId || !context.token || request || now() < retryAt) return;
+    async tick(reason: 'startup' | 'interval' | 'transition' | 'background' = 'interval') {
+      const background = reason === 'background';
+      if (disposed || !deps.enabled || !context.userId || !context.token || request || monotonic() < retryAt) return;
+      if (background ? !collecting || context.foreground : !context.foreground) return;
       const current = { controller: new AbortController(), generation };
       request = current;
       const token = context.token;
       try {
-        if (now() - checkedAt >= 5 * 60_000) {
+        if (!background && monotonic() - checkedAt >= 5 * 60_000) {
           const enabled = await deps.transport.status(token, current.controller.signal);
           if (disposed || current.generation !== generation) return;
-          checkedAt = now();
+          checkedAt = monotonic();
           if (!enabled) { stopCollection(); return; }
           collecting = true; start();
         }
-        if (!context.foreground || !collecting || now() - attemptedAt < 60_000) return;
+        const cooldown = reason === 'interval' ? 60_000 : 15_000;
+        if (reason === 'startup' || (!context.foreground && !background) || !collecting || monotonic() - attemptedAt < cooldown) return;
         settle();
         const batch = [...pending.values()].slice(0, 20);
         if (!batch.length) return;
-        attemptedAt = now();
+        attemptedAt = monotonic();
         const result = await deps.transport.send(token, batch.map(entry => entry.snapshot), current.controller.signal);
         if (disposed || current.generation !== generation) return;
-        if (!result.enabled) { checkedAt = now(); stopCollection(); return; }
-        const acknowledged = new Set(result.accepted);
+        if (!result.enabled) { checkedAt = monotonic(); stopCollection(); return; }
+        const acknowledged = new Set([...result.accepted, ...(result.rejected || [])]);
         for (const entry of batch) {
           if (acknowledged.has(entry.snapshot.session_id) && pending.get(entry.snapshot.session_id)?.revision === entry.revision) {
             pending.delete(entry.snapshot.session_id);
@@ -102,7 +112,7 @@ export function createToolUsageTracker(deps: Dependencies) {
       } catch {
         if (!disposed && current.generation === generation) {
           failures = Math.min(5, failures + 1);
-          retryAt = now() + Math.min(600_000, 60_000 * 2 ** (failures - 1));
+          retryAt = monotonic() + Math.min(600_000, 60_000 * 2 ** (failures - 1));
         }
       } finally { if (request === current) request = null; }
     },
@@ -111,4 +121,5 @@ export function createToolUsageTracker(deps: Dependencies) {
       stopCollection(); context = { userId: null, token: null, path: '', foreground: false };
     },
   };
+  return tracker;
 }

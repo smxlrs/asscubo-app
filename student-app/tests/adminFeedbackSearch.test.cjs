@@ -31,23 +31,56 @@ function deferred() {
 }
 const media = load(source('lib/feedbackMedia.ts'));
 
-test('registered user list and detail use read-only RPC for administrators without management grants', async () => {
-  for (const permitted of [false, true]) {
-    const requests = [], results = [];
-    const target = { id: 'target', role: 'student', created_at: '2026-01-09T12:00:00Z' };
-    const globals = {
-      canManage: permitted, isSuperAdmin: permitted, canModerate: false, canDelete: false,
-      userId: 'target', ROLE_ORDER: { super_admin: 0, admin: 1, student: 2 },
-      supabase: { rpc: async name => { requests.push(name); return { data: [target], error: null }; } },
-      setUsers: value => results.push(value), setUser: value => results.push(value),
-      setLoading() {}, setRefreshing() {}, setAdminEnabled() {}, setPermissions() {},
-      Alert: { alert: () => assert.fail('unexpected failure') }, router: {},
-    };
-    await handler('app/admin/manage-users.tsx', 'fetchUsers', globals)();
-    await handler('app/admin/manage-user/[userId].tsx', 'loadUser', globals)();
-    assert.deepEqual(requests, Array(2).fill(permitted ? 'admin_get_users' : 'admin_get_registered_users'));
-    assert.equal(results[0][0].id, 'target'); assert.equal(results[1].id, 'target');
+function screenEffect(file, effectName, globals) {
+  const ast = ts.createSourceFile(file, source(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let callback;
+  function visit(node) {
+    if (!callback && ts.isCallExpression(node) && node.expression.getText(ast) === effectName) {
+      callback = node.arguments[0];
+      if (effectName === 'useFocusEffect') callback = callback.arguments[0];
+    }
+    ts.forEachChild(node, visit);
   }
+  visit(ast);
+  assert.ok(callback, effectName);
+  return load('export const effect = ' + callback.getText(ast), globals).effect;
+}
+
+test('registered user list queries the selected page on each focus and details query only the requested ID', async () => {
+  const requests = [], results = [];
+  const target = { id: 'target', role: 'student', permissions: [] };
+  let timer;
+  const globals = {
+    scope: 'viewer:admin', search: 'student', offset: 1000, PAGE_SIZE: 25, userId: 'target',
+    AbortController, setTimeout: fn => { timer = fn; return 1; }, clearTimeout() {},
+    supabase: { rpc: (name, args) => ({ abortSignal: async signal => {
+      requests.push({ name, args, signal });
+      return { data: [target], error: null };
+    } }) },
+    setResults: value => results.push(value), setUser: value => results.push(value),
+    setLoading() {}, setFailed() {}, setLoadedScope() {}, setAdminEnabled() {}, setPermissions() {},
+    setLoadError: value => assert.equal(value, ''),
+  };
+  const focus = screenEffect('app/admin/manage-users.tsx', 'useFocusEffect', globals);
+  const cleanup = focus();
+  await timer();
+  cleanup();
+  assert.equal(requests[0].signal.aborted, true);
+  const returnCleanup = focus();
+  await timer();
+  assert.equal(requests[1].signal.aborted, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(requests.slice(0, 2).map(({ name, args }) => ({ name, args })))), [
+    { name: 'admin_list_registered_users', args: { p_search: 'student', p_offset: 1000, p_limit: 26 } },
+    { name: 'admin_list_registered_users', args: { p_search: 'student', p_offset: 1000, p_limit: 26 } },
+  ]);
+  assert.equal(results[1].users[0].id, 'target');
+  returnCleanup();
+  const exit = screenEffect('app/admin/manage-user/[userId].tsx', 'useEffect', globals)();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests[2].name, 'admin_get_registered_user');
+  assert.equal(requests[2].args.p_user_id, 'target');
+  assert.equal(results[2].id, 'target');
+  exit();
 });
 test('feedback supports multiple image and video attachments and legacy URL', () => {
   const parsed = media.getFeedbackMedia(JSON.stringify([

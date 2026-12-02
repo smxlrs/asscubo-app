@@ -12,7 +12,7 @@ export type StudyRoom = {
 };
 
 export type StudyRoomStatus = {
-  state: 'available' | 'no_data' | 'offline';
+  state: 'available' | 'status_only' | 'no_data' | 'offline';
   errorReason?: string;
   occupancyPercent: number | null;
   availableSeats: number | null;
@@ -482,13 +482,13 @@ export const STUDY_ROOMS: StudyRoom[] = RAW_STUDY_ROOMS.map(room => ({
   supportsBooking: !FREE_STUDY_ROOMS.includes(room.id)
 })) as StudyRoom[];
 
-export async function fetchStudyRoomStatus(room: StudyRoom): Promise<StudyRoomStatus> {
+export async function fetchStudyRoomStatus(room: StudyRoom, signal?: AbortSignal): Promise<StudyRoomStatus> {
   const empty = (state: 'no_data' | 'offline'): StudyRoomStatus => ({
     state, occupancyPercent: null, availableSeats: null, isOpen: null, openingHours: '',
   });
   try {
     const response = await fetchWithDeadline(`https://api.affluences.com/app/v4/sites/${encodeURIComponent(room.id)}/live-data`, {
-      headers: { Accept: 'application/json', 'x-service-name': 'website' },
+      headers: { Accept: 'application/json', 'x-service-name': 'website' }, signal,
     });
     requireSuccessfulResponse(response);
     const json = await response.json();
@@ -499,10 +499,28 @@ export async function fetchStudyRoomStatus(room: StudyRoom): Promise<StudyRoomSt
     const hasOccupancy = typeof occupancy === 'number' && Number.isFinite(occupancy) && occupancy >= 0 && occupancy <= 100;
     // A venue can publish its opening state without publishing live attendance.
     // Preserve that state, but never turn absent attendance into empty seats.
-    return { state: hasOccupancy ? 'available' : 'no_data', occupancyPercent: hasOccupancy ? occupancy : null,
+    return { state: hasOccupancy ? 'available' : 'status_only', occupancyPercent: hasOccupancy ? occupancy : null,
       availableSeats: hasOccupancy ? Math.max(0, Math.round(room.capacity * (1 - occupancy / 100))) : null,
       isOpen, openingHours: '' };
   } catch (error) {
     return { ...empty(error instanceof NetworkError && ['network', 'timeout'].includes(error.kind) ? 'offline' : 'no_data'), errorReason: networkErrorKey(error) };
   }
+}
+
+export async function loadStudyRoomStatuses(
+  favorites: readonly string[], signal: AbortSignal,
+  onResult: (room: StudyRoom, status: StudyRoomStatus) => void,
+) {
+  const selected = new Set(favorites);
+  const ordered = [...STUDY_ROOMS.filter(room => selected.has(room.id)),
+    ...STUDY_ROOMS.filter(room => !selected.has(room.id))];
+  let next = 0;
+  const worker = async () => {
+    while (!signal.aborted && next < ordered.length) {
+      const room = ordered[next++];
+      const status = await fetchStudyRoomStatus(room, signal);
+      if (!signal.aborted) onResult(room, status);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, ordered.length) }, worker));
 }

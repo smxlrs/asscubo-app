@@ -1,6 +1,6 @@
 import { LoadingImage } from '../../components/LoadingImage';
 import { networkErrorText } from '../../lib/networkMessages';
-import { notificationPreview } from '../../lib/notificationContent';
+import { fetchPublicationPage, type Publication } from '../../lib/publicationFeed';
 import { fetchWithDeadline, networkErrorKey, requireSuccessfulResponse } from '../../lib/network';
 import { romeParts } from '../../lib/romeTime';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
@@ -23,30 +23,6 @@ import Svg, { Path } from 'react-native-svg';
 import { HOME_RATE_VISIBLE_STORAGE_KEY } from '../../lib/currencies';
 import { EVENT_TIME_ZONE, localDateInput } from '../../lib/eventTime';
 import { canViewEventAudience, type EventAudience } from '../../lib/eventAudience';
-
-type Article = {
-  id: string;
-  title: string;
-  summary: string | null;
-  category: string;
-  cover_image: string | null;
-  created_at: string;
-  view_count: number;
-  link?: string | null;
-  type?: 'article' | 'notification';
-  is_pinned?: boolean;
-};
-
-type Notification = {
-  id: string;
-  title: string;
-  content: string;
-  category: string;
-  cover_image: string | null;
-  created_at: string;
-  link?: string | null;
-  is_pinned?: boolean;
-};
 
 type Event = {
   id: string;
@@ -472,11 +448,12 @@ export default function HomeScreen() {
   const avatarBorderColor = isDark ? 'rgba(255,255,255,0.4)' : 'rgba(122,16,24,0.2)';
   const avatarIconColor = isDark ? '#FFFFFF' : '#A31621';
 
-  const [articles, setArticles] = useState<Article[]>([]);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<Event[]>([]);
   const eventViewerKey = `${user?.id || ''}:${profile?.role || ''}`;
+  const [homeFeed, setHomeFeed] = useState<{ viewer: string; items: Publication[] } | null>(null);
+  const articles = homeFeed?.viewer === eventViewerKey ? homeFeed.items : [];
   const eventViewerRef = useRef(eventViewerKey);
+  const homeRequest = useRef(0);
   const previousEventViewerRef = useRef(eventViewerKey);
   eventViewerRef.current = eventViewerKey;
   const visibleUpcomingEvents = upcomingEvents.filter((event) => canViewEventAudience(event.audience, user ? profile?.role : undefined));
@@ -681,99 +658,40 @@ export default function HomeScreen() {
   }
 
   async function fetchData(isRefresh = false) {
-    const requestedEventViewer = eventViewerRef.current;
+    const request = ++homeRequest.current;
+    const viewer = eventViewerRef.current;
+    const isCurrent = () => request === homeRequest.current && viewer === eventViewerRef.current;
+    setHasError(false);
     try {
-      setHasError(false);
-      const { data: { user } } = await supabase.auth.getUser();
-      const notificationQuery = supabase
-        .from('notifications')
-        .select('id, title, content, category, cover_image, created_at, link, is_pinned')
-        .order('created_at', { ascending: false })
-        .limit(5);
-      const scopedNotificationQuery = user
-        ? notificationQuery.or(`target_type.neq.user,target_value.eq.${user.id}`)
-        : notificationQuery.neq('target_type', 'user');
-      const [notificationsRes, articlesRes, eventsRes] = await Promise.all([
-        scopedNotificationQuery,
-        supabase
-          .from('articles')
-          .select('id, title, summary, category, cover_image, created_at, link, is_pinned, view_count')
-          .eq('is_published', true)
-          .order('created_at', { ascending: false })
-          .limit(5),
-        supabase
-          .from('events')
-          .select('id, title, location, start_time, end_time, has_end_date, start_has_time, end_has_time, registration_status, cover_image, audience')
-          .eq('is_published', true)
-          .in('registration_status', ['open', 'closed'])
-          .gte('end_time', new Date().toISOString())
-          .order('start_time', { ascending: true })
-          .limit(3),
-      ]);
-
-      if (notificationsRes.error) throw { ...notificationsRes.error, status: notificationsRes.status };
-      if (articlesRes.error) throw { ...articlesRes.error, status: articlesRes.status };
-      if (eventsRes.error) throw { ...eventsRes.error, status: eventsRes.status };
-
-      const combined: Article[] = [];
-
-      if (notificationsRes.data) {
-        notificationsRes.data.forEach((item: any) => {
-          combined.push({
-            id: item.id,
-            title: item.title,
-            summary: notificationPreview(item.content),
-            category: item.category || 'general',
-            cover_image: item.cover_image || null,
-            created_at: item.created_at,
-            view_count: 0,
-            link: item.link || null,
-            type: 'notification',
-            is_pinned: item.is_pinned
-          });
+      const feed = fetchPublicationPage(supabase, { kind: 'all', category: 'all', search: '' }, 0, 5)
+        .then(page => { if (isCurrent()) setHomeFeed({ viewer, items: page.items }); })
+        .catch(error => {
+          if (!isCurrent()) return;
+          setErrorReason(networkErrorKey(error));
+          setHasError(true);
+          throw error;
         });
-      }
-
-      if (articlesRes.data) {
-        articlesRes.data.forEach((item: any) => {
-          combined.push({
-            id: item.id,
-            title: item.title,
-            summary: item.summary || null,
-            category: item.category || 'general',
-            cover_image: item.cover_image || null,
-            created_at: item.created_at,
-            view_count: item.view_count || 0,
-            link: item.link || null,
-            type: 'article',
-            is_pinned: item.is_pinned
-          });
+      const events = Promise.resolve(supabase
+        .from('events')
+        .select('id, title, location, start_time, end_time, has_end_date, start_has_time, end_has_time, registration_status, cover_image, audience')
+        .eq('is_published', true)
+        .in('registration_status', ['open', 'closed'])
+        .gte('end_time', new Date().toISOString())
+        .order('start_time', { ascending: true })
+        .limit(3))
+        .then(result => {
+          if (result.error) throw result.error;
+          if (isCurrent()) setUpcomingEvents(result.data || []);
         });
+      const results = await Promise.allSettled([feed, events]);
+      if (isCurrent() && isRefresh && results.every(result => result.status === 'fulfilled')) {
+        triggerToast('refresh_success');
       }
-
-      // Sort by is_pinned DESC, then created_at DESC
-      combined.sort((a, b) => {
-        if (a.is_pinned && !b.is_pinned) return -1;
-        if (!a.is_pinned && b.is_pinned) return 1;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      });
-
-      setArticles(combined);
-      setNotifications([]); // Clear independent notifications state
-
-      if (eventsRes.data && requestedEventViewer === eventViewerRef.current) setUpcomingEvents(eventsRes.data);
-      if (isRefresh) {
-        setTimeout(() => {
-          triggerToast('refresh_success');
-        }, 150);
-      }
-    } catch (e) {
-      console.warn('Failed to fetch home index data:', e);
-      setErrorReason(networkErrorKey(e));
-      setHasError(true);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (isCurrent()) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }
 
@@ -812,6 +730,7 @@ export default function HomeScreen() {
     if (previousEventViewerRef.current === eventViewerKey) return;
     previousEventViewerRef.current = eventViewerKey;
     setUpcomingEvents([]);
+    setHomeFeed(null);
     void fetchData();
   }, [eventViewerKey]);
 
@@ -1151,7 +1070,7 @@ export default function HomeScreen() {
           ) : (
             articles.map((item, index) => (
               <TouchableOpacity
-                key={item.id}
+                key={`${item.type}:${item.id}`}
                 style={[styles.articleCard, { backgroundColor: colors.surface, borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(163,22,33,0.06)', elevation: tabGestureActive ? 0 : 2 }]}
                 onPress={() => {
                   if (item.type === 'notification') {

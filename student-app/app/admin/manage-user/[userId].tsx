@@ -1,6 +1,6 @@
 import { sendExpoPushMessages } from '../../../lib/expoPush';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -10,13 +10,14 @@ import { supabase } from '../../../lib/supabase';
 import { ADMIN_PERMISSION_OPTIONS, AdminPermission } from '../../../lib/adminPermissions';
 import { TypedDeleteConfirmationModal } from '../../../components/TypedDeleteConfirmationModal';
 
+import { RegisteredUserAvatar } from '../../../components/admin/RegisteredUserAvatar';
+
 type ManagedUser = {
   id: string;
   name: string | null;
   avatar_url: string | null;
   email: string;
   role: 'student' | 'admin' | 'super_admin';
-  push_token: string | null;
   is_banned: boolean;
   permissions: AdminPermission[];
   created_at: string;
@@ -31,9 +32,14 @@ function registrationDate(value: string): string {
 export default function ManageUserDetailScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const { colors, isDark } = useTheme();
-  const { profile, hasAdminPermission } = useAuth();
+  const { user: viewer, profile, hasAdminPermission } = useAuth();
+  const scope = viewer && profile?.id === viewer.id && !profile.is_banned && ['admin', 'super_admin'].includes(profile.role)
+    ? viewer.id + ':' + profile.role : null;
   const [user, setUser] = useState<ManagedUser | null>(null);
+  const [loadedScope, setLoadedScope] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
   const [processing, setProcessing] = useState<string | null>(null);
   const [adminEnabled, setAdminEnabled] = useState(false);
   const [permissions, setPermissions] = useState<AdminPermission[]>([]);
@@ -45,28 +51,32 @@ export default function ManageUserDetailScreen() {
   const activeSwitchColor = isDark ? colors.primaryLight : colors.primary;
   const inactiveSwitchThumb = isDark ? '#737373' : '#FFFFFF';
 
-  const loadUser = async () => {
-    try {
-      const canManage = isSuperAdmin || canModerate || canDelete;
-      const { data, error } = await supabase.rpc(canManage ? 'admin_get_users' : 'admin_get_registered_users');
-      if (error) throw error;
-      const target = ((data || []) as ManagedUser[]).find((item) => item.id === userId);
-      if (!target) throw new Error('用户不存在或已被删除。');
-      setUser(target);
-      setAdminEnabled(target.role === 'admin');
-      setPermissions(target.permissions || []);
-    } catch (error: any) {
-      Alert.alert('加载失败', error.message || '无法获取用户信息。', [
-        { text: '返回', onPress: () => router.back() },
-      ]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadUser();
-  }, [userId]);
+    if (!scope) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError('');
+    async function loadUser() {
+      try {
+        const { data, error } = await supabase.rpc('admin_get_registered_user', { p_user_id: userId })
+          .abortSignal(controller.signal);
+        if (controller.signal.aborted) return;
+        if (error) throw error;
+        const target = (data?.[0] || null) as ManagedUser | null;
+        if (!target) throw new Error('用户不存在或已被删除。');
+        setUser(target);
+        setLoadedScope(scope);
+        setAdminEnabled(target.role === 'admin');
+        setPermissions(target.permissions);
+      } catch (error: any) {
+        if (!controller.signal.aborted) setLoadError(error.message || '无法获取用户信息。');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void loadUser();
+    return () => controller.abort();
+  }, [scope, userId, retry]);
 
   const sendPushNotification = async (title: string, body: string) => {
     if (!user) return;
@@ -182,7 +192,20 @@ export default function ManageUserDetailScreen() {
     ]);
   };
 
-  if (loading || !user) {
+  if (scope && loadError && !loading) {
+    return (
+      <SafeAreaView style={[styles.container, styles.center, { backgroundColor: colors.background }]}>
+        <Text style={{ color: colors.textSecondary }}>{loadError}</Text>
+        <Pressable onPress={() => setRetry(count => count + 1)} accessibilityRole="button">
+          <Text style={{ color: colors.primary, padding: 12 }}>重试</Text>
+        </Pressable>
+        <Pressable onPress={() => router.back()} accessibilityRole="button">
+          <Text style={{ color: colors.primary, padding: 12 }}>返回</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+  if (!scope || loading || !user || user.id !== userId || loadedScope !== scope) {
     return (
       <SafeAreaView style={[styles.container, styles.center, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -207,9 +230,7 @@ export default function ManageUserDetailScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.identity}>
           <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-            {user.avatar_url ? <Image source={{ uri: user.avatar_url }} style={styles.avatarImage} /> : (
-              <MaterialCommunityIcons name="account" size={42} color={colors.textSecondary} />
-            )}
+            <RegisteredUserAvatar key={user.avatar_url || ''} uri={user.avatar_url} size={42} color={colors.textSecondary} />
           </View>
           <Text style={[styles.name, { color: colors.textPrimary }]}>{user.name || '未设置昵称'}</Text>
           <Text style={[styles.email, { color: colors.textSecondary }]}>{user.email}</Text>
@@ -344,7 +365,6 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 36 },
   identity: { alignItems: 'center', paddingVertical: 24, paddingHorizontal: 16 },
   avatar: { width: 82, height: 82, borderRadius: 41, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  avatarImage: { width: 82, height: 82 },
   name: { fontSize: 20, fontWeight: '700', marginTop: 12 },
   email: { fontSize: 13, marginTop: 4 },
   registrationDate: { fontSize: 12, marginTop: 6 },

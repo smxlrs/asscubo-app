@@ -4,14 +4,16 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { useTheme } from '../../context/ThemeContext';
+import { legalPageUrl } from '../../lib/legalPageUrl';
 
 const DELETE_ACCOUNT_URL = 'https://asscubo.it/delete-account';
 
 export default function DeleteAccountScreen() {
-  const { colors } = useTheme();
+  const { colors, language, t } = useTheme();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [url, setUrl] = useState(`${DELETE_ACCOUNT_URL}?t=${Date.now()}`);
+  const [timestamp, setTimestamp] = useState(Date.now);
+  const url = legalPageUrl(DELETE_ACCOUNT_URL, language, timestamp);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
@@ -30,7 +32,7 @@ export default function DeleteAccountScreen() {
             }}
           />
         </Pressable>
-        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>删除账号与相关数据</Text>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('accountDeletionPageTitle')}</Text>
         <View style={styles.headerPlaceholder} />
       </View>
 
@@ -52,12 +54,12 @@ export default function DeleteAccountScreen() {
 
         {error && (
           <View style={[styles.overlay, { backgroundColor: colors.background }]}>
-            <Text style={[styles.errorText, { color: colors.textSecondary }]}>Unable to load page. Please check your connection.</Text>
+            <Text style={[styles.errorText, { color: colors.textSecondary }]}>{t('networkErrorSub')}</Text>
             <Pressable
               style={[styles.retryButton, { backgroundColor: colors.primaryLight }]}
-              onPress={() => { setError(false); setLoading(true); setUrl(`${DELETE_ACCOUNT_URL}?t=${Date.now()}`); }}
+              onPress={() => { setError(false); setLoading(true); setTimestamp(Date.now()); }}
             >
-              <Text style={styles.retryText}>重试 / Retry</Text>
+              <Text style={styles.retryText}>{t('retry')}</Text>
             </Pressable>
           </View>
         )}
@@ -77,7 +79,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   backButton: { paddingVertical: 8, paddingRight: 16 },
-  headerTitle: { fontSize: 16, fontWeight: 'bold' },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: 'bold' },
   headerPlaceholder: { width: 50 },
   webviewContainer: { flex: 1 },
   webview: { flex: 1 },

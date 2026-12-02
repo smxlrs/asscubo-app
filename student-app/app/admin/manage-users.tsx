@@ -1,11 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import React, { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
+
+import { RegisteredUserAvatar } from '../../components/admin/RegisteredUserAvatar';
 
 type UserProfile = {
   id: string;
@@ -13,62 +15,69 @@ type UserProfile = {
   avatar_url: string | null;
   email: string;
   role: 'student' | 'admin' | 'super_admin';
-  push_token: string | null;
-  has_push_token?: boolean;
+  has_push_token: boolean;
   is_banned: boolean;
   created_at: string;
 };
 
-const ROLE_ORDER: Record<UserProfile['role'], number> = {
-  super_admin: 0,
-  admin: 1,
-  student: 2,
-};
+const PAGE_SIZE = 25;
 
 export default function ManageUsersScreen() {
   const { colors } = useTheme();
-  const { profile, hasAdminPermission } = useAuth();
-  const canManage = profile?.role === 'super_admin' || hasAdminPermission('users.moderate') || hasAdminPermission('users.delete');
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const { user, profile } = useAuth();
+  const scope = user && profile?.id === user.id && !profile.is_banned && ['admin', 'super_admin'].includes(profile.role)
+    ? user.id + ':' + profile.role : null;
+  const [results, setResults] = useState<{ scope: string; query: string; offset: number; users: UserProfile[]; hasMore: boolean } | null>(null);
   const [query, setQuery] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const list = useRef<FlatList<UserProfile>>(null);
+  const search = query.trim();
+  const page = results && results.scope === scope && results.query === search && results.offset === offset ? results : null;
 
-  const fetchUsers = async () => {
-    try {
-      const { data, error } = await supabase.rpc(canManage ? 'admin_get_users' : 'admin_get_registered_users');
-      if (error) throw error;
+  useFocusEffect(useCallback(() => {
+    if (!scope) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setFailed(false);
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.rpc('admin_list_registered_users', {
+          p_search: search, p_offset: offset, p_limit: PAGE_SIZE + 1,
+        }).abortSignal(controller.signal);
+        if (controller.signal.aborted) return;
+        if (error) throw error;
+        const rows = (data || []) as UserProfile[];
+        if (rows.length === 0 && offset > 0) {
+          setOffset(Math.max(0, offset - PAGE_SIZE));
+          return;
+        }
+        setResults({ scope, query: search, offset, users: rows.slice(0, PAGE_SIZE), hasMore: rows.length > PAGE_SIZE });
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, search ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [scope, search, offset, refresh]));
 
-      const sorted = ([...(data || [])] as UserProfile[]).sort((a, b) => {
-        const roleDifference = ROLE_ORDER[a.role] - ROLE_ORDER[b.role];
-        if (roleDifference !== 0) return roleDifference;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      });
-      setUsers(sorted);
-    } catch (error: any) {
-      Alert.alert('加载失败', error.message || '无法获取已注册用户列表。');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+  const changeQuery = (value: string) => {
+    setOffset(0);
+    setQuery(value);
   };
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-
-  const filteredUsers = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) return users;
-    return users.filter((user) =>
-      user.name?.toLowerCase().includes(normalized) || user.email.toLowerCase().includes(normalized)
-    );
-  }, [query, users]);
+  const changePage = (next: number) => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+    setOffset(next);
+  };
 
   const renderUser = ({ item }: { item: UserProfile }) => {
     const roleLabel = item.role === 'super_admin' ? '超级管理员' : item.role === 'admin' ? '管理员' : '普通用户';
     const roleColor = item.role === 'super_admin' ? '#D97706' : item.role === 'admin' ? colors.primaryLight : colors.textSecondary;
-    const hasPush = item.has_push_token ?? !!item.push_token;
+    const hasPush = item.has_push_token;
 
     return (
       <Pressable
@@ -79,9 +88,7 @@ export default function ManageUsersScreen() {
         onPress={() => router.push({ pathname: '/admin/manage-user/[userId]', params: { userId: item.id } })}
       >
         <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-          {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={styles.avatarImage} /> : (
-            <MaterialCommunityIcons name="account" size={27} color={colors.textSecondary} />
-          )}
+          <RegisteredUserAvatar key={item.avatar_url || ''} uri={item.avatar_url} size={27} color={colors.textSecondary} />
         </View>
         <View style={styles.userCopy}>
           <Text style={[styles.userName, { color: colors.textPrimary }]} numberOfLines={1}>{item.name || '未设置昵称'}</Text>
@@ -124,28 +131,45 @@ export default function ManageUsersScreen() {
           placeholder="搜索昵称或邮箱"
           placeholderTextColor={colors.textMuted}
           value={query}
-          onChangeText={setQuery}
+          onChangeText={changeQuery}
           autoCapitalize="none"
           autoCorrect={false}
         />
         {query.length > 0 && (
-          <Pressable onPress={() => setQuery('')} hitSlop={8}>
+          <Pressable onPress={() => changeQuery('')} hitSlop={8}>
             <MaterialCommunityIcons name="close-circle" size={18} color={colors.textMuted} />
           </Pressable>
         )}
       </View>
 
-      {loading ? (
+      {scope && loading && !page ? (
         <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : (
         <FlatList
-          data={filteredUsers}
+          ref={list}
+          data={page?.users || []}
           renderItem={renderUser}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
-          refreshing={refreshing}
-          onRefresh={() => { setRefreshing(true); fetchUsers(); }}
-          ListEmptyComponent={<Text style={[styles.emptyText, { color: colors.textSecondary }]}>没有匹配的用户</Text>}
+          refreshing={loading && !!page}
+          onRefresh={() => setRefresh(count => count + 1)}
+          ListHeaderComponent={failed ? (
+            <Pressable onPress={() => setRefresh(count => count + 1)} accessibilityRole="button">
+              <Text style={[styles.emptyText, { color: colors.primary }]}>加载失败，点击重试</Text>
+            </Pressable>
+          ) : null}
+          ListEmptyComponent={scope && !failed ? <Text style={[styles.emptyText, { color: colors.textSecondary }]}>没有匹配的用户</Text> : null}
+          ListFooterComponent={page && (offset > 0 || page.hasMore) ? (
+            <View style={styles.paging}>
+              <Pressable disabled={loading || offset === 0} onPress={() => changePage(offset - PAGE_SIZE)} accessibilityRole="button">
+                <Text style={{ color: offset === 0 ? colors.textMuted : colors.primary }}>上一页</Text>
+              </Pressable>
+              <Text style={{ color: colors.textSecondary }}>第 {offset / PAGE_SIZE + 1} 页</Text>
+              <Pressable disabled={loading || !page.hasMore} onPress={() => changePage(offset + PAGE_SIZE)} accessibilityRole="button">
+                <Text style={{ color: page.hasMore ? colors.primary : colors.textMuted }}>下一页</Text>
+              </Pressable>
+            </View>
+          ) : null}
         />
       )}
     </SafeAreaView>
@@ -163,7 +187,7 @@ const styles = StyleSheet.create({
   list: { borderTopWidth: StyleSheet.hairlineWidth, paddingBottom: 32 },
   userRow: { minHeight: 88, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   avatar: { width: 50, height: 50, borderRadius: 25, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  avatarImage: { width: 50, height: 50 },
+  paging: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', padding: 18 },
   userCopy: { flex: 1, minWidth: 0, marginHorizontal: 12 },
   userName: { fontSize: 16, fontWeight: '700' },
   email: { fontSize: 12, marginTop: 2 },

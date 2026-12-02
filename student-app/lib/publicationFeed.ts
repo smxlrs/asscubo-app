@@ -7,8 +7,7 @@ export type Publication = {
 };
 export type PublicationFilter = { kind: 'all' | 'articles'; category: string; search: string };
 
-export async function fetchPublicationPage(client: any, filter: PublicationFilter, offset = 0) {
-  const pageSize = 15;
+export async function fetchPublicationPage(client: any, filter: PublicationFilter, offset = 0, pageSize = 15) {
   const { data, error, status } = await client.rpc('publication_feed', {
     p_kind: filter.kind, p_category: filter.category, p_search: filter.search.trim(),
     p_offset: offset, p_limit: pageSize + 1,

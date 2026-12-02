@@ -37,6 +37,18 @@ test('same UUID in different sources remains visible; duplicate page items do no
   assert.equal(merged.length, 3); assert.equal(merged[1].type, 'notification');
 });
 
+test('home preview preserves the server order when an older pinned row precedes recent rows', async () => {
+  const older = { ...row(99), is_pinned: true, created_at: '2025-01-01' };
+  const page = await feed.fetchPublicationPage({ rpc: async (name, args) => {
+    assert.equal(name, 'publication_feed');
+    assert.equal(args.p_kind, 'all');
+    assert.equal(args.p_limit, 6);
+    return { data: [older, ...Array.from({ length: 5 }, (_, i) => row(i))] };
+  } }, { kind: 'all', search: '', category: 'all' }, 0, 5);
+  assert.equal(page.items.length, 5);
+  assert.equal(page.items[0].id, older.id);
+});
+
 function harness() {
   const slots = [], effects = [], requests = [], timers = new Map();
   let cursor = 0, timerId = 0;

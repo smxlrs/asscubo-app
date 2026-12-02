@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, Pressable, View, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
+import { legalPageUrl } from '../../lib/legalPageUrl';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
@@ -9,11 +10,12 @@ const TERMS_URL = 'https://asscubo.it/terms.html';
 const DELETE_ACCOUNT_URL = 'https://asscubo.it/delete-account';
 
 export default function TermsScreen() {
-  const { colors, t } = useTheme();
+  const { colors, language, t } = useTheme();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   // 每次进入页面都生成新时间戳，强制跳过缓存
-  const [url, setUrl] = useState(`${TERMS_URL}?t=${Date.now()}`);
+  const [timestamp, setTimestamp] = useState(Date.now);
+  const url = legalPageUrl(TERMS_URL, language, timestamp);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
@@ -64,14 +66,13 @@ export default function TermsScreen() {
         {error && (
           <View style={[styles.overlay, { backgroundColor: colors.background }]}>
             <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-              无法加载页面，请检查网络连接。{'\n'}
-              Unable to load page. Please check your connection.
+              {t('networkErrorSub')}
             </Text>
             <Pressable
               style={[styles.retryBtn, { backgroundColor: colors.primaryLight }]}
-              onPress={() => { setError(false); setLoading(true); setUrl(`${TERMS_URL}?t=${Date.now()}`); }}
+              onPress={() => { setError(false); setLoading(true); setTimestamp(Date.now()); }}
             >
-              <Text style={styles.retryText}>重试 / Retry</Text>
+              <Text style={styles.retryText}>{t('retry')}</Text>
             </Pressable>
           </View>
         )}

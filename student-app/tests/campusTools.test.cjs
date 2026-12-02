@@ -162,8 +162,32 @@ test('studyroom uses v4 live data, preserves missing attendance and accepts real
   for (const occupancy of [null, '0', -1, 101]) {
     reply = { data: { status: { isOpen: true }, liveAttendance: { occupancy } } };
     result = await study.fetchStudyRoomStatus(room);
-    assert.equal(result.state, 'no_data'); assert.equal(result.isOpen, true); assert.equal(result.availableSeats, null);
+    assert.equal(result.state, 'status_only'); assert.equal(result.isOpen, true); assert.equal(result.availableSeats, null);
   }
   reply = { data: { status: { isOpen: false }, liveAttendance: { occupancy: null } } };
   result = await study.fetchStudyRoomStatus(room); assert.equal(result.isOpen, false); assert.equal(result.availableSeats, null);
+});
+
+test('studyroom delivers favorites first, limits parallel requests and drops aborted updates', async () => {
+  const pending = [], delivered = [];
+  const study = load('lib/studyroom.ts', { './network': { ...network,
+    fetchWithDeadline: (url, { signal }) => new Promise(resolve => pending.push({ url, signal, resolve })) } });
+  const favorite = study.STUDY_ROOMS.at(-1);
+  const controller = new AbortController();
+  const request = study.loadStudyRoomStatuses([favorite.id], controller.signal, room => delivered.push(room.id));
+  assert.equal(pending.length, 8);
+  assert(pending[0].url.includes(favorite.id));
+  const reply = () => Response.json({ data: { status: { isOpen: true } } });
+  pending[0].resolve(reply());
+  await flush();
+  assert.deepEqual(delivered, [favorite.id]);
+  assert.equal(pending.length, 9);
+  controller.abort();
+  pending.slice(1).forEach(entry => {
+    assert.equal(entry.signal.aborted, true);
+    entry.resolve(reply());
+  });
+  await request;
+  assert.deepEqual(delivered, [favorite.id]);
+  assert.equal(pending.length, 9);
 });

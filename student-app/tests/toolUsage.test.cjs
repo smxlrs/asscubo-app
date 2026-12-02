@@ -26,7 +26,7 @@ function fixture(options = {}) {
   let ctx = { userId: 'alice', token: 'token-a', path: '/tools/bus', foreground: true };
   tracker.setContext(ctx);
   return { tracker, transport, calls, statuses, advance: ms => time += ms,
-    context: changes => { ctx = { ...ctx, ...changes }; tracker.setContext(ctx); } };
+    context: (changes, flushOnTransition = false) => { ctx = { ...ctx, ...changes }; tracker.setContext(ctx, flushOnTransition); } };
 }
 test('catalog maps tool subpages and excludes unrelated routes and query contents', () => {
   assert.equal(catalog.usageToolForPath('/tools/train/station-board?station=secret'), 'train');
@@ -66,6 +66,36 @@ test('runtime freeze caps duration and shutdown suppresses future work', async (
 test('remote disable never records a visit', async () => {
   const f = fixture({ transport: { status: async () => false } });
   await f.tracker.tick(); f.advance(60000); await f.tracker.tick(); assert.equal(f.calls.length, 0);
+});
+test('short visits flush on exit or background without an initial empty upload', async () => {
+  for (const transition of [{ path: '/' }, { foreground: false }]) {
+    const f = fixture();
+    await f.tracker.tick('startup');
+    assert.equal(f.calls.length, 0);
+    f.advance(4000);
+    f.context(transition, true);
+    await flush();
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls[0].batch[0].duration_ms, 4000);
+    f.context({ foreground: true, path: '/tools/train' }, true);
+    f.context({ foreground: false }, true);
+    assert.equal(f.calls.length, 1);
+  }
+});
+test('terminal rejections are removed but unacknowledged snapshots remain retryable', async () => {
+  const f = fixture();
+  await f.tracker.tick('startup');
+  f.context({ path: '/tools/train' });
+  let batch;
+  f.transport.send = async (_token, snapshots) => {
+    batch = clone(snapshots);
+    return { enabled: true, accepted: [], rejected: batch.length === 2 ? ['visit-1'] : [] };
+  };
+  await f.tracker.tick();
+  assert.deepEqual(batch.map(snapshot => snapshot.session_id), ['visit-1', 'visit-2']);
+  f.advance(60000);
+  await f.tracker.tick();
+  assert.deepEqual(batch.map(snapshot => snapshot.session_id), ['visit-2']);
 });
 test('background transition during status request suppresses upload', async () => {
   let resolve;

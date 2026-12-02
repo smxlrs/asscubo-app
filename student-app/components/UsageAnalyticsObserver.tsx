@@ -21,7 +21,7 @@ function ActiveObserver() {
   latest.current = { userId: user?.id ?? null, token: session?.access_token ?? null,
     path, foreground: AppState.currentState === 'active' };
 
-  useEffect(() => { tracker.current?.setContext(latest.current); }, [path, user?.id, session?.access_token]);
+  useEffect(() => { tracker.current?.setContext(latest.current, true); }, [path, user?.id, session?.access_token]);
   useEffect(() => {
     let disposed = false;
     let interval: ReturnType<typeof setInterval> | undefined;
@@ -35,13 +35,13 @@ function ActiveObserver() {
         const network: typeof import('../lib/toolUsageTransport') = require('../lib/toolUsageTransport');
         const collector = core.createToolUsageTracker({ enabled: true, transport: network.createToolUsageTransport() });
         tracker.current = collector;
-        collector.setContext(latest.current);
+          collector.setContext(latest.current, true);
         subscription = AppState.addEventListener('change', state => {
           latest.current = { ...latest.current, foreground: state === 'active' };
-          collector.setContext(latest.current);
+          collector.setContext(latest.current, true);
         });
         interval = setInterval(() => { void collector.tick().catch(() => undefined); }, 60_000);
-        void collector.tick().catch(() => undefined);
+        void collector.tick('startup').catch(() => undefined);
       } catch {
         clearInterval(interval);
         try { subscription?.remove(); } catch { /* Optional observer only. */ }

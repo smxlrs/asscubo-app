@@ -4,13 +4,13 @@ import { View, Text, StyleSheet, Pressable, ActivityIndicator, Linking, FlatList
 import { router, useNavigation } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
-import { STUDY_ROOMS, fetchStudyRoomStatus, StudyRoom, StudyRoomStatus } from '../../../lib/studyroom';
+import { STUDY_ROOMS, loadStudyRoomStatuses, StudyRoom, StudyRoomStatus } from '../../../lib/studyroom';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAndroidBackHandler } from '../../../hooks/useAndroidBackHandler';
 
 type RoomWithStatus = StudyRoom & {
-  status: StudyRoomStatus;
+  status: StudyRoomStatus | null;
 };
 
 const LOCALIZED = {
@@ -31,6 +31,8 @@ const LOCALIZED = {
     navigate: '前往',
     selectCampus: '选择校区',
     refreshSuccess: '刷新成功',
+    refreshPartial: '部分场馆暂时无法更新',
+    occupancyUnavailable: '未提供实时上座率',
     
     bologna: '博洛尼亚',
     forli: '弗利',
@@ -57,6 +59,8 @@ const LOCALIZED = {
     navigate: '前往',
     selectCampus: '選擇校區',
     refreshSuccess: '刷新成功',
+    refreshPartial: '部分場館暫時無法更新',
+    occupancyUnavailable: '未提供即時上座率',
     
     bologna: '博洛尼亞',
     forli: '弗利',
@@ -83,6 +87,8 @@ const LOCALIZED = {
     navigate: 'Go',
     selectCampus: 'Select Campus',
     refreshSuccess: 'Refresh successful',
+    refreshPartial: 'Some venues could not be updated',
+    occupancyUnavailable: 'Live occupancy is not provided',
     
     bologna: 'Bologna',
     forli: 'Forlì',
@@ -109,6 +115,8 @@ const LOCALIZED = {
     navigate: 'Vai',
     selectCampus: 'Seleziona Sede',
     refreshSuccess: 'Aggiornato con successo',
+    refreshPartial: 'Impossibile aggiornare alcune strutture',
+    occupancyUnavailable: 'Affluenza in tempo reale non disponibile',
     
     bologna: 'Bologna',
     forli: 'Forlì',
@@ -126,28 +134,16 @@ export default function StudyRoomsScreen() {
   const navigation = useNavigation();
   const [headerHeight, setHeaderHeight] = useState(142);
   
-  const [rooms, setRooms] = useState<RoomWithStatus[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rooms, setRooms] = useState<RoomWithStatus[]>(() => STUDY_ROOMS.map(room => ({ ...room, status: null })));
+  const roomRequest = useRef<AbortController | null>(null);
+  const [favoritesReady, setFavoritesReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const [favorites, setFavorites] = useState<string[]>([]);
   const FAVORITES_KEY = '@ag_favorite_studyrooms';
 
-  useEffect(() => {
-    const loadFavorites = async () => {
-      try {
-        const favsJson = await AsyncStorage.getItem(FAVORITES_KEY);
-        if (favsJson) {
-          setFavorites(JSON.parse(favsJson));
-        }
-      } catch (e) {
-        console.warn('Failed to load favorite studyrooms:', e);
-      }
-    };
-    loadFavorites();
-  }, []);
-
   const toggleFavorite = async (roomId: string) => {
+    if (!favoritesReady) return;
     try {
       let newFavorites = [...favorites];
       const isFav = newFavorites.includes(roomId);
@@ -244,7 +240,7 @@ export default function StudyRoomsScreen() {
 
     // 3. Open now filter
     if (filterOpen) {
-      result = result.filter(room => room.status.isOpen);
+      result = result.filter(room => room.status?.isOpen);
     }
 
     // 4. Text query filter
@@ -301,36 +297,58 @@ export default function StudyRoomsScreen() {
     };
   }, []);
 
-  async function loadData(isRefresh = false) {
+  async function loadData(priority: string[], isRefresh = false) {
+    roomRequest.current?.abort();
+    const request = new AbortController();
+    roomRequest.current = request;
+    setRefreshing(isRefresh);
+    setRooms(current => current.map(room => ({ ...room, status: null })));
+    let unavailable = 0;
+    let completed = 0;
     try {
-      const roomPromises = STUDY_ROOMS.map(async (room) => {
-        const status = await fetchStudyRoomStatus(room);
-        return {
-          ...room,
-          status,
-        };
+      await loadStudyRoomStatuses(priority, request.signal, (room, status) => {
+        completed++;
+        if (status.state === 'no_data' || status.state === 'offline') unavailable++;
+        setRooms(current => current.map(entry => entry.id === room.id ? { ...entry, status } : entry));
       });
-      const resolved = await Promise.all(roomPromises);
-      setRooms(resolved);
-      if (isRefresh) {
-        triggerToast(resolved.some(room => room.status.state === 'offline') ? '无网络' : resolved.some(room => room.status.state === 'no_data') ? '部分自习室无数据' : localized.refreshSuccess);
+      if (isRefresh && !request.signal.aborted) {
+        triggerToast(unavailable === 0 ? localized.refreshSuccess : unavailable === completed
+          ? networkErrorText('requestErrorNoData', language) : localized.refreshPartial);
       }
-    } catch (e) {
-      console.error('Failed to load study room occupancies:', e);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (roomRequest.current === request) {
+        roomRequest.current = null;
+        setRefreshing(false);
+      }
     }
   }
 
   useEffect(() => {
-    loadData();
+    let disposed = false;
+    async function initialize() {
+      let priority: string[] = [];
+      try {
+        const saved = await AsyncStorage.getItem(FAVORITES_KEY);
+        const parsed = saved ? JSON.parse(saved) : [];
+        if (Array.isArray(parsed)) priority = parsed.filter(id => typeof id === 'string');
+      } catch {
+        // A storage error must not prevent live room queries.
+      }
+      if (disposed) return;
+      setFavorites(priority);
+      setFavoritesReady(true);
+      void loadData(priority);
+    }
+    void initialize();
+    return () => {
+      disposed = true;
+      const request = roomRequest.current;
+      roomRequest.current = null;
+      request?.abort();
+    };
   }, []);
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    loadData(true);
-  };
+  const onRefresh = () => { if (favoritesReady) void loadData(favorites, true); };
 
   const getOccupancyColor = (percent: number) => {
     if (percent < 50) return '#10B981'; // Green (Safe)
@@ -453,11 +471,6 @@ export default function StudyRoomsScreen() {
         </View>
       </View>
 
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      ) : (
         <FlatList
           data={filteredRooms}
           keyExtractor={(item) => item.id}
@@ -473,7 +486,8 @@ export default function StudyRoomsScreen() {
             />
           }
           renderItem={({ item }) => {
-            const barColor = getOccupancyColor(item.status.occupancyPercent ?? 0);
+            const status = item.status;
+            const barColor = getOccupancyColor(status?.occupancyPercent ?? 0);
             const isFav = favorites.includes(item.id);
             return (
               <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -489,48 +503,48 @@ export default function StudyRoomsScreen() {
                   </View>
                   <View style={[
                     styles.statusTag, 
-                    { backgroundColor: item.status.isOpen ? '#10B9811A' : '#EF44441A' }
+                    { backgroundColor: status?.isOpen == null ? colors.surfaceElevated : status.isOpen ? '#10B9811A' : '#EF44441A' }
                   ]}>
-                    <Text style={[
+                    {!status ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={[
                       styles.statusTagText, 
-                      { color: item.status.isOpen ? '#10B981' : '#EF4444' }
+                      { color: status.isOpen === null ? colors.textSecondary : status.isOpen ? '#10B981' : '#EF4444' }
                     ]}>
-                      {item.status.isOpen === null ? networkErrorText('requestErrorNoData', language) : item.status.isOpen ? localized.openNow : localized.closed}
-                    </Text>
+                      {status.isOpen === null ? networkErrorText('requestErrorNoData', language) : status.isOpen ? localized.openNow : localized.closed}
+                    </Text>}
                   </View>
                 </View>
 
-                {item.status.errorReason && (
+                {status?.errorReason && (
                   <Text style={{ color: colors.error, fontSize: 13, lineHeight: 20, marginBottom: 12 }}>
-                    {networkErrorText(item.status.errorReason, language)}
+                    {networkErrorText(status?.errorReason, language)}
                   </Text>
                 )}
-                {item.status.state === 'no_data' && !item.status.errorReason && (
+                {status?.state === 'status_only' && status.isOpen && (
                   <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 12 }}>
-                    {networkErrorText('requestErrorNoData', language)}
+                    {localized.occupancyUnavailable}
                   </Text>
                 )}
                 {/* Meta details */}
                 <View style={styles.metaRow}>
-                  {item.status.openingHours ? <View style={styles.metaItem}><Text style={[styles.metaText, { color: colors.textSecondary }]}>{item.status.openingHours}</Text></View> : null}
+                  {status?.openingHours ? <View style={styles.metaItem}><Text style={[styles.metaText, { color: colors.textSecondary }]}>{status?.openingHours}</Text></View> : null}
                   <View style={styles.metaItem}>
                     <MaterialCommunityIcons name="map-marker-outline" size={14} color={colors.textMuted} />
                     <Text style={[styles.metaText, { color: colors.textSecondary }]} numberOfLines={1}>{item.address}</Text>
                   </View>
                 </View>
 
-                {item.status.isOpen && item.status.occupancyPercent !== null && (
+                {status?.isOpen && status.occupancyPercent !== null && (
                   <View style={styles.occupancySection}>
                     <View style={styles.occupancyHeader}>
                       <Text style={[styles.occupancyLabel, { color: colors.textSecondary }]}>
-                        {localized.occupancy}<Text style={{ fontWeight: 'bold', color: barColor }}>{item.status.occupancyPercent}%</Text>
+                        {localized.occupancy}<Text style={{ fontWeight: 'bold', color: barColor }}>{status?.occupancyPercent}%</Text>
                       </Text>
                       <Text style={[styles.occupancyLabel, { color: colors.textSecondary }]}>
                         {localized.remainingSeats
                           .split(/(\{available\}|\{capacity\})/g)
                           .map((part, index) => {
                             if (part === '{available}') {
-                              return <Text key={index} style={{ fontWeight: 'bold', color: barColor }}>{item.status.availableSeats}</Text>;
+                              return <Text key={index} style={{ fontWeight: 'bold', color: barColor }}>{status?.availableSeats}</Text>;
                             }
                             if (part === '{capacity}') {
                               return <Text key={index}>{item.capacity}</Text>;
@@ -544,7 +558,7 @@ export default function StudyRoomsScreen() {
                     <View style={[styles.progressBarContainer, { backgroundColor: colors.border }]}>
                       <View style={[
                         styles.progressBarFill, 
-                        { width: `${item.status.occupancyPercent ?? 0}%`, backgroundColor: barColor }
+                        { width: `${status?.occupancyPercent ?? 0}%`, backgroundColor: barColor }
                       ]} />
                     </View>
                   </View>
@@ -596,7 +610,7 @@ export default function StudyRoomsScreen() {
             <View style={{ height: 20 }} />
           }
         />
-      )}
+
       {/* Campus Selector Modal */}
       <Modal
         visible={showCampusModal}

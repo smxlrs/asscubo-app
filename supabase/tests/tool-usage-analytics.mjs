@@ -70,7 +70,8 @@ try {
   for (const bad of [{ tool: 'unknown' }, { duration_ms: -1 }, { duration_ms: 21600001 }, { session_id: 'bad' }, { started_at: null }, { duration_ms: 1000000 }]) {
     await deny('SELECT record_tool_usage($1)', [JSON.stringify([{ ...snapshot(), ...bad }])]);
   }
-  await as(other); await record([snapshot()]);
+  const otherVisit = snapshot();
+  await as(other); await record([otherVisit]);
   await as(admin);
   const total = await report(); eq(total.totals, { visits: 3, users: 2, duration_ms: 40000 });
   eq(total.tools.find(t => t.tool === 'bus').users, 2);
@@ -100,10 +101,30 @@ try {
   await as(null, 'service_role'); eq((await q('SELECT prune_tool_usage() n')).rows[0].n, 1);
   await root(); await q('DELETE FROM auth.users WHERE id=$1', [viewer]);
   eq((await q('SELECT count(*)::int n FROM tool_usage_sessions WHERE user_id=$1', [viewer])).rows[0].n, 0);
+  await db.exec(migration('054_tool_usage_batch_isolation.sql'));
+  await db.exec(migration('054_tool_usage_batch_isolation.sql'));
+  await as(unused);
+  const good = snapshot();
+  const bad = [
+    { ...snapshot(), started_at: new Date(Date.now() + 3600000).toISOString() },
+    { ...snapshot(), last_seen_at: 'malformed' },
+    { ...snapshot(), duration_ms: '9999999999999999999999' },
+    { ...snapshot(), started_at: '-infinity', last_seen_at: '-infinity' },
+  ];
+  eq(await record([...bad, { ...snapshot(), session_id: 'bad' }, good]), {
+    enabled: true, accepted: [good.session_id], rejected: bad.map(item => item.session_id),
+  });
+  eq((await record([{ ...good, tool: 'train' }])).rejected, [good.session_id]);
+  await deny('SELECT record_tool_usage($1)', ['{}']);
+  await as(null, 'anon'); await deny('SELECT record_tool_usage($1)', ['[]']);
+  await root();
   // Daily quota suppresses only new visits; existing cumulative snapshots remain writable.
   await q(`INSERT INTO tool_usage_sessions(user_id,session_id,tool,started_at,last_seen_at,duration_ms)
     SELECT $1,gen_random_uuid(),'bus',now(),now(),0 FROM generate_series(1,999)`, [other]);
-  await as(other); eq((await record([snapshot()])).accepted.length, 0);
+  await as(other);
+  const overQuota = snapshot();
+  eq(await record([overQuota]), { enabled: true, accepted: [], rejected: [overQuota.session_id] });
+  eq((await record([otherVisit])).accepted, [otherVisit.session_id]);
   await as(superId); await q('SELECT super_admin_set_tool_usage_collection(false)');
   await as(other); eq((await record([snapshot()])).enabled, false);
   console.log(`Tool usage PostgreSQL: ${checks} checks passed`);
