@@ -14,6 +14,7 @@ import { ThemeProvider as NavigationProvider, DefaultTheme, DarkTheme } from 'ex
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CustomAlertModal } from '../components/CustomAlertModal';
+import { LegalUpdateObserver } from '../components/LegalUpdateObserver';
 
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync().catch((err) => {
@@ -300,6 +301,7 @@ export default function RootLayout() {
       <AuthProvider>
         <AppContent />
         <CustomAlertModal />
+        <LegalUpdateObserver />
       </AuthProvider>
     </ThemeProvider>
   );

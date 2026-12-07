@@ -197,7 +197,7 @@ export function CustomAlertModal() {
   );
 }
 
-const styles = StyleSheet.create({
+export const customAlertStyles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.58)',
@@ -286,3 +286,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+
+const styles = customAlertStyles;

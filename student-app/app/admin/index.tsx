@@ -11,12 +11,16 @@ export default function AdminDashboardScreen() {
   const { colors } = useTheme();
   const { profile, hasAdminPermission, refreshProfile } = useAuth();
   const [refreshingAccess, setRefreshingAccess] = useState(true);
+  const [canPublishLegalUpdate, setCanPublishLegalUpdate] = useState(false);
 
   useFocusEffect(useCallback(() => {
     let active = true;
     setRefreshingAccess(true);
     refreshProfile().finally(() => {
       if (active) setRefreshingAccess(false);
+    });
+    void supabase.rpc('can_publish_legal_update').then(({ data, error }) => {
+      if (active) setCanPublishLegalUpdate(!error && data === true);
     });
     return () => { active = false; };
   }, []));
@@ -34,6 +38,10 @@ export default function AdminDashboardScreen() {
   }>;
 
   const notificationItems = [
+    (canPublishLegalUpdate || __DEV__) && {
+      key: 'legal-updates', icon: 'file-document-edit-outline', label: '发布协议更新提醒', value: '隐私政策与用户协议',
+      onPress: () => router.push('/admin/legal-updates'),
+    },
     hasAdminPermission('notifications.publish') && {
       key: 'publish-notification', icon: 'bullhorn-outline', label: '发布通知', value: '群发推送',
       onPress: () => router.push('/admin/notification'),

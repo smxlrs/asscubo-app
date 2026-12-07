@@ -43,6 +43,7 @@ export default function ManageUserDetailScreen() {
   const [processing, setProcessing] = useState<string | null>(null);
   const [adminEnabled, setAdminEnabled] = useState(false);
   const [permissions, setPermissions] = useState<AdminPermission[]>([]);
+  const [canPublishLegalUpdate, setCanPublishLegalUpdate] = useState<boolean | null>(null);
   const [deleteConfirmationVisible, setDeleteConfirmationVisible] = useState(false);
 
   const isSuperAdmin = profile?.role === 'super_admin';
@@ -56,6 +57,7 @@ export default function ManageUserDetailScreen() {
     const controller = new AbortController();
     setLoading(true);
     setLoadError('');
+    setCanPublishLegalUpdate(null);
     async function loadUser() {
       try {
         const { data, error } = await supabase.rpc('admin_get_registered_user', { p_user_id: userId })
@@ -68,6 +70,14 @@ export default function ManageUserDetailScreen() {
         setLoadedScope(scope);
         setAdminEnabled(target.role === 'admin');
         setPermissions(target.permissions);
+        if (isSuperAdmin && target.role !== 'super_admin') {
+          void supabase.rpc('can_publish_legal_update', { p_admin_id: target.id })
+            .abortSignal(controller.signal).then(result => {
+              if (!controller.signal.aborted && !result.error) {
+                setCanPublishLegalUpdate(target.role === 'student' || result.data === true);
+              }
+            });
+        }
       } catch (error: any) {
         if (!controller.signal.aborted) setLoadError(error.message || '无法获取用户信息。');
       } finally {
@@ -76,7 +86,7 @@ export default function ManageUserDetailScreen() {
     }
     void loadUser();
     return () => controller.abort();
-  }, [scope, userId, retry]);
+  }, [scope, userId, retry, isSuperAdmin]);
 
   const sendPushNotification = async (title: string, body: string) => {
     if (!user) return;
@@ -145,13 +155,19 @@ export default function ManageUserDetailScreen() {
     if (!user) return;
     setProcessing('permissions');
     try {
-      const { error } = await supabase.rpc('super_admin_set_admin_access', {
+      const { error } = canPublishLegalUpdate === null ? await supabase.rpc('super_admin_set_admin_access', {
         target_user_id: user.id,
         make_admin: adminEnabled,
         new_permissions: adminEnabled ? permissions : [],
+      }) : await supabase.rpc('super_admin_set_legal_update_access', {
+        p_user_id: user.id,
+        p_make_admin: adminEnabled,
+        p_permissions: adminEnabled ? permissions : [],
+        p_can_publish: canPublishLegalUpdate,
       });
       if (error) throw error;
       setUser({ ...user, role: adminEnabled ? 'admin' : 'student', permissions: adminEnabled ? permissions : [] });
+      if (!adminEnabled && canPublishLegalUpdate !== null) setCanPublishLegalUpdate(true);
       Alert.alert('已保存', adminEnabled ? '管理员身份和权限已更新。' : '该用户已恢复为普通用户。');
     } catch (error: any) {
       Alert.alert('保存失败', error.message || '管理员权限更新失败。');
@@ -285,6 +301,24 @@ export default function ManageUserDetailScreen() {
                   </View>
                 );
               })}
+              {adminEnabled && canPublishLegalUpdate !== null && (
+                <View style={[styles.permissionRow, { borderBottomColor: colors.border }]}>
+                  <MaterialCommunityIcons name="file-document-edit-outline" size={20} color={colors.primaryLight} />
+                  <View style={styles.permissionCopy}>
+                    <Text style={[styles.settingTitle, { color: colors.textPrimary }]}>发布协议更新提醒</Text>
+                    <Text style={[styles.settingDescription, { color: colors.textSecondary }]}>默认开启，可由超级管理员关闭</Text>
+                  </View>
+                  <Switch
+                    accessibilityLabel="发布协议更新提醒"
+                    value={canPublishLegalUpdate}
+                    disabled={processing !== null}
+                    onValueChange={setCanPublishLegalUpdate}
+                    trackColor={{ false: colors.border, true: activeSwitchColor }}
+                    thumbColor={canPublishLegalUpdate ? '#FFFFFF' : inactiveSwitchThumb}
+                    ios_backgroundColor={colors.border}
+                  />
+                </View>
+              )}
               <Pressable style={[styles.primaryButton, { backgroundColor: colors.primary }]} disabled={processing !== null} onPress={saveAdminAccess}>
                 {processing === 'permissions' ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.primaryButtonText}>保存管理员设置</Text>}
               </Pressable>
