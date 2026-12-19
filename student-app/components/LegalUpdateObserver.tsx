@@ -3,31 +3,37 @@ import { router, usePathname, useRootNavigationState } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
+import { isLegalPageRoute } from '../lib/legalPageUrl';
 import { LegalUpdateDialog, type LegalDocument } from './LegalUpdateDialog';
 
 type Notice = { id: string; document: LegalDocument; is_test: boolean };
 
 export function LegalUpdateObserver() {
-  const { user, loading, signOut } = useAuth();
+  const { user, profile, loading } = useAuth();
+  if (!user || (profile?.id === user.id && profile.is_banned)) return null;
+  return <AccountLegalUpdates key={user.id} loading={loading} />;
+}
+
+export function AccountLegalUpdates({ loading }: { loading: boolean }) {
+  const { signOut } = useAuth();
   const { isReady } = useTheme();
   const navigationKey = useRootNavigationState()?.key;
   const pathname = usePathname();
-  const userId = user?.id;
   const checked = useRef(false);
-  const [pending, setPending] = useState<{ userId: string; notices: Notice[] }>();
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Notice[]>([]);
+  const [action, setAction] = useState<'agree' | 'decline'>();
+  const responding = useRef(false);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     if (loading || !navigationKey || !isReady || checked.current) return;
     const request = new AbortController();
     const timer = setTimeout(async () => {
-      checked.current = true;
-      if (!userId) return;
       try {
         const { data, error } = await supabase.rpc('pending_legal_updates').abortSignal(request.signal);
-        if (!request.signal.aborted && !error && data?.length) {
-          setPending({ userId, notices: data });
+        if (!request.signal.aborted && !error) {
+          checked.current = true;
+          setPending(data ?? []);
         }
       } catch {
         // The notice check is independent of the startup and login flows.
@@ -37,16 +43,16 @@ export function LegalUpdateObserver() {
       clearTimeout(timer);
       request.abort();
     };
-  }, [isReady, loading, navigationKey, userId]);
+  }, [isReady, loading, navigationKey]);
 
-  if (!pending || pending.userId !== userId) return null;
-  const live = pending.notices.filter(notice => !notice.is_test);
-  const shown = live.length ? live : pending.notices;
-  const reading = pathname === '/about/privacy' || pathname === '/about/terms';
+  if (loading || !navigationKey || !pending.length) return null;
+  const live = pending.filter(notice => !notice.is_test);
+  const shown = live.length ? live : pending;
 
   async function respond(accept: boolean) {
-    if (busy) return;
-    setBusy(true);
+    if (responding.current) return;
+    responding.current = true;
+    setAction(accept ? 'agree' : 'decline');
     setError(false);
     try {
       if (accept) {
@@ -54,21 +60,22 @@ export function LegalUpdateObserver() {
         const { error } = await supabase.rpc('confirm_legal_updates', { p_notice_ids: ids });
         if (error) throw error;
         // Leave any private test notice for the next cold start after a live notice.
-        setPending(undefined);
+        setPending([]);
       } else {
         await signOut();
         router.dismissTo('/(tabs)');
-        setPending(undefined);
+        setPending([]);
       }
     } catch {
       setError(true);
     } finally {
-      setBusy(false);
+      responding.current = false;
+      setAction(undefined);
     }
   }
 
   return (
-    <LegalUpdateDialog documents={shown.map(notice => notice.document)} visible={!reading}
-      busy={busy} error={error} onAgree={() => void respond(true)} onDecline={() => void respond(false)} />
+    <LegalUpdateDialog documents={shown.map(notice => notice.document)} visible={!isLegalPageRoute(pathname)}
+      action={action} error={error} onAgree={() => void respond(true)} onDecline={() => void respond(false)} />
   );
 }

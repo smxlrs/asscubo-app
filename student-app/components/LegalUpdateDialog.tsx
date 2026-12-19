@@ -37,16 +37,18 @@ const copy = {
   },
 } as const;
 
-export function LegalUpdateDialog({ documents, visible, busy, error, onAgree, onDecline }: {
+export function LegalUpdateDialog({ documents, visible, action, error, onAgree, onDecline }: {
   documents: LegalDocument[];
   visible: boolean;
-  busy?: boolean;
+  action?: 'agree' | 'decline';
   error?: boolean;
   onAgree: () => void;
   onDecline: () => void;
 }) {
   const { colors, isDark, language } = useTheme();
-  const labels = copy[language];
+  const labels = copy[language] ?? copy.zh;
+  const busy = action !== undefined;
+  const declineColor = isDark ? '#949494' : '#566175';
   if (!documents.length) return null;
 
   const renderLink = (document: LegalDocument) => (
@@ -76,12 +78,14 @@ export function LegalUpdateDialog({ documents, visible, busy, error, onAgree, on
             {error && <Text accessibilityRole="alert" style={{ color: colors.error }}>{labels.error}</Text>}
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" disabled={busy} onPress={onAgree} style={styles.action}>
-                {busy ? <ActivityIndicator color={colors.primaryLight} /> : (
+                {action === 'agree' ? <ActivityIndicator color={colors.primaryLight} /> : (
                   <Text style={[customAlertStyles.buttonText, { color: colors.primaryLight }]}>{labels.agree}</Text>
                 )}
               </Pressable>
               <Pressable accessibilityRole="button" disabled={busy} onPress={onDecline} style={styles.action}>
-                <Text style={[customAlertStyles.buttonText, { color: isDark ? '#949494' : '#566175' }]}>{labels.decline}</Text>
+                {action === 'decline' ? <ActivityIndicator color={declineColor} /> : (
+                  <Text style={[customAlertStyles.buttonText, { color: declineColor }]}>{labels.decline}</Text>
+                )}
               </Pressable>
             </View>
           </ScrollView>

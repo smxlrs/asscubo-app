@@ -17,7 +17,7 @@ function client(result, token = '123456') {
   const context = { exports: {}, console: { error() {} }, otpToken: token,
     localized: { enterOtpTitle: 'Incomplete code', otpCodeError: 'Invalid or expired', deleteFail: 'Failed' },
     setOtpError: error => alerts.push(error), setVerifying() {},
-    setIsOtpModalVisible: value => { if (!value) closed = true; },
+    setDeleteStep: value => { if (value === null) closed = true; },
     signOut: async () => { signedOut = true; }, showCustomAlert: (...args) => alerts.push(args),
     t: () => 'OK', router: { replace() {} },
     supabase: { rpc: async (name, args) => { calls.push({ name, args }); return result; } },

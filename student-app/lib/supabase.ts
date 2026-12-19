@@ -23,6 +23,18 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 });
 
+export function createPasswordRecoveryClient() {
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    global: { fetch: (input, init) => fetchWithDeadline(input, init) },
+    auth: {
+      storageKey: 'asscubo-password-recovery',
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
 type Language = 'zh' | 'zh-Hant' | 'en' | 'it';
 
 const errorTranslations: Record<Language, Record<string, string>> = {

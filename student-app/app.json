@@ -2,7 +2,7 @@
   "expo": {
     "name": "博学",
     "slug": "union-student-app",
-    "version": "1.1.18",
+    "version": "1.1.19",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -123,7 +123,6 @@
       },
       "package": "com.asscuboxue.app",
       "permissions": [
-        "NOTIFICATIONS",
         "VIBRATE",
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
@@ -134,6 +133,7 @@
       "bundler": "metro"
     },
     "extra": {
+      "appStoreId": "6811974711",
       "router": {},
       "eas": {
         "projectId": "30915e7c-2905-4e7b-81b1-277f9d93128c"

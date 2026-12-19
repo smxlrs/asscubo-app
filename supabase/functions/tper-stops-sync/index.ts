@@ -2,11 +2,13 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
 import { stopZones } from '../_shared/tper-stop-zones.ts';
+import { getSupabaseAdminKey, isInternalSupabaseRequest } from "../_shared/supabase-keys.ts";
 
 const OPEN_DATA_INDEX_URL = "https://solweb.tper.it/web/tools/open-data/open-data.aspx";
 const OPEN_DATA_DOWNLOAD_URL = "https://solweb.tper.it/web/tools/open-data/open-data-download.aspx";
 const MIN_STOP_COUNT = 5_000;
 const MAX_STOP_COUNT = 10_000;
+const SOURCE_TIMEOUT_MS = 45_000;
 
 const jsonHeaders = { "Content-Type": "application/json" };
 
@@ -19,33 +21,6 @@ type StopRow = {
   lines: string | null;
   zone_code: string | null;
 };
-
-function getSecretKeys(): string[] {
-  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
-  if (!raw) return [];
-  const parsed = JSON.parse(raw) as Record<string, unknown>;
-  return Object.values(parsed).filter((value): value is string => typeof value === "string" && value.length > 0);
-}
-
-function getAdminKey(): string {
-  const key = getSecretKeys()[0];
-  if (!key) throw new Error("No Supabase secret key is available.");
-  return key;
-}
-
-function securelyEqual(left: string, right: string): boolean {
-  const leftBytes = new TextEncoder().encode(left);
-  const rightBytes = new TextEncoder().encode(right);
-  if (leftBytes.length !== rightBytes.length) return false;
-  let difference = 0;
-  for (let index = 0; index < leftBytes.length; index += 1) difference |= leftBytes[index] ^ rightBytes[index];
-  return difference === 0;
-}
-
-function isInternalRequest(request: Request): boolean {
-  const apiKey = request.headers.get("apikey")?.trim();
-  return Boolean(apiKey && getSecretKeys().some((key) => securelyEqual(apiKey, key)));
-}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: jsonHeaders });
@@ -106,7 +81,10 @@ function downloadUrl(filename: string, version: string, format: string): string 
 }
 
 async function fetchRequired(url: string): Promise<Response> {
-  const response = await fetch(url, { headers: { "User-Agent": "ASSCUBO-Boxue/1.0 (+https://asscubo.it)" } });
+  const response = await fetch(url, {
+    headers: { "User-Agent": "ASSCUBO-Boxue/1.0 (+https://asscubo.it)" },
+    signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS),
+  });
   if (!response.ok) throw new Error("TPER request failed with HTTP " + response.status + ".");
   return response;
 }
@@ -118,12 +96,12 @@ function naturalLineSort(left: string, right: string): number {
 serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: jsonHeaders });
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
-  if (!isInternalRequest(request)) return jsonResponse({ error: "Unauthorized." }, 401);
+  if (!isInternalSupabaseRequest(request)) return jsonResponse({ error: "Unauthorized." }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   if (!supabaseUrl) return jsonResponse({ error: "Supabase server configuration is missing." }, 500);
 
-  const supabase = createClient(supabaseUrl, getAdminKey());
+  const supabase = createClient(supabaseUrl, getSupabaseAdminKey());
   const startedAt = new Date().toISOString();
 
   try {
@@ -143,13 +121,13 @@ serve(async (request) => {
       return jsonResponse({ refreshed: false, gtfsVersion, lineStopsVersion, stopDetailsVersion, lastSyncedAt: state.last_success_at });
     }
 
-    const [gtfsResponse, lineStopsResponse, stopDetailsResponse] = await Promise.all([
-      fetchRequired(downloadUrl("gommagtfsbo", gtfsVersion, "zip")),
-      fetchRequired(downloadUrl("lineefermate", lineStopsVersion, "csv")),
-      fetchRequired(downloadUrl("fermate", stopDetailsVersion, "csv")),
+    const [gtfsBuffer, lineStopsText, stopDetailsText] = await Promise.all([
+      fetchRequired(downloadUrl("gommagtfsbo", gtfsVersion, "zip")).then((response) => response.arrayBuffer()),
+      fetchRequired(downloadUrl("lineefermate", lineStopsVersion, "csv")).then((response) => response.text()),
+      fetchRequired(downloadUrl("fermate", stopDetailsVersion, "csv")).then((response) => response.text()),
     ]);
 
-    const archive = new Uint8Array(await gtfsResponse.arrayBuffer());
+    const archive = new Uint8Array(gtfsBuffer);
     const files = unzipSync(archive, { filter: (file) => file.name.toLowerCase() === "stops.txt" });
     const stopsFile = Object.entries(files).find(([name]) => name.toLowerCase() === "stops.txt")?.[1];
     if (!stopsFile) throw new Error("The TPER GTFS archive does not contain stops.txt.");
@@ -161,13 +139,13 @@ serve(async (request) => {
     }
 
     const linesByStop = new Map<string, Set<string>>();
-    const details = recordsFromDelimited(await stopDetailsResponse.text(), ';');
+    const details = recordsFromDelimited(stopDetailsText, ';');
     if (!details.length || !('codice_zona' in details[0]) || !('codice' in details[0])) {
       throw new Error('TPER stop-zone fields are missing; previous data retained.');
     }
     const zonesByStop = stopZones(details);
     const cityByStop = new Map<string, string>();
-    const lineStopRows = recordsFromDelimited(await lineStopsResponse.text(), ";");
+    const lineStopRows = recordsFromDelimited(lineStopsText, ";");
     for (const row of lineStopRows) {
       const stopCode = row.codice_fermata;
       if (!activeCodes.has(stopCode)) continue;

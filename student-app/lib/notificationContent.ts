@@ -42,6 +42,13 @@ function decodeHtml(value: string): string {
     .replace(/&lt;/g, '<').replace(/&amp;/g, '&');
 }
 
+export function notificationShareText(content: string | null): string {
+  return decodeHtml((content || '')
+    .replace(/<br\s*\/?\s*>|<\/(?:p|div|li|h[1-6])>/gi, '\n')
+    .replace(/<[^>]*>/g, ''))
+    .trim();
+}
+
 export function parseNotificationContent(content: string | null | undefined): { summary: string; body: string } {
   const value = content || '';
   const structured = value.match(/^<p data-notification-summary="true">([\s\S]*?)<\/p>\s*<div style="white-space:pre-wrap;">([\s\S]*)<\/div>$/);

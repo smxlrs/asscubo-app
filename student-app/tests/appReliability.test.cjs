@@ -137,6 +137,28 @@ test('token rotation still reconciles the old offline logout token', async () =>
   assert.equal(h.calls.at(-1).args.device_token, 'ExpoPushToken[new]');
 });
 
+test('push registration throttles foreground checks, retries failures and reacts to token changes', async () => {
+  const { createPushRegistrationScheduler } = load('lib/pushRegistration.ts');
+  let time = 0, calls = 0, success = false;
+  const scheduler = createPushRegistrationScheduler(async () => { calls++; return success; }, () => time);
+  await scheduler.check();
+  await scheduler.check();
+  assert.equal(calls, 1);
+  time += 30_000;
+  success = true;
+  await scheduler.check();
+  await scheduler.check();
+  assert.equal(calls, 2);
+  time += 6 * 60 * 60 * 1000;
+  await scheduler.check();
+  assert.equal(calls, 3);
+  await scheduler.check(true);
+  assert.equal(calls, 4);
+  scheduler.stop();
+  await scheduler.check(true);
+  assert.equal(calls, 4);
+});
+
 test('a late administrator profile cannot restore permissions after sign-out', async () => {
   const slots = [], effects = []; let cursor = 0, listener, resolveProfile;
   const useState = initial => { const index = cursor++; if (!(index in slots)) slots[index] = initial; return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value; }]; };
@@ -153,6 +175,7 @@ test('a late administrator profile cannot restore permissions after sign-out', a
     'react-native': { AppState: { addEventListener: () => ({ remove() {} }) } },
     '../lib/adminPermissions': { ALL_ADMIN_PERMISSIONS: ['events.manage'] },
     '../lib/pushDevice': { detachPushDevice: async () => {}, finishPushLogout() {} },
+    '../lib/pendingSignup': { readPendingSignup: async () => null, clearPendingSignup: async () => {} },
   }, { setTimeout: () => 1, clearTimeout() {} });
   const render = () => { cursor = 0; effects.length = 0; return api.AuthProvider({ children: null }).props.value; };
   render(); effects[0](); await new Promise(resolve => setImmediate(resolve));

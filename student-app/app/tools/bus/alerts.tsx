@@ -4,20 +4,21 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
+import { appAlert } from '../../../lib/appAlert';
 import { getTperServiceAlerts, TperServiceAlert, translateItalianNotice } from '../../../lib/tperAlertsService';
 
 const COPY = {
   zh: {
-    title: '公交线路变动', subtitle: 'TPER 博洛尼亚官方服务公告', loading: '正在获取官方线路变动信息...', unavailable: '暂时无法获取公告。请稍后刷新。', empty: '近期没有仍在有效期内的线路变动公告。', all: '全部线路', source: '信息来源：TPER 官方公共频道公告', note: '仅供出行参考；实际服务以 TPER、站牌及现场公告为准。', published: '发布于', period: '有效时段', lines: '涉及线路', details: '公告详情', original: '意大利语原文', translated: '中文机器翻译', translate: '翻译', showOriginal: '查看原文', translating: '正在翻译...', translationFailed: '翻译暂时不可用，请查看意大利语原文。', openSource: '打开 TPER 原公告', close: '关闭', updated: '缓存更新', noPeriod: '未在公告中明确写明结束日期', translateSource: '机器翻译由 MyMemory 提供，仅供理解参考。', alert: '注意：该线路有变动信息，点击查看', alerts: '条线路变动',
+    title: '公交线路变动', subtitle: 'TPER 博洛尼亚官方服务公告', loading: '正在获取官方线路变动信息...', unavailable: '暂时无法获取公告。请稍后刷新。', empty: '近期没有仍在有效期内的线路变动公告。', all: '全部线路', source: '信息来源：TPER 官方公共频道公告', note: '仅供出行参考；实际服务以 TPER、站牌及现场公告为准。', published: '发布于', period: '有效时段', lines: '涉及线路', details: '公告详情', original: '意大利语原文', translated: '中文机器翻译', translate: '翻译', showOriginal: '查看原文', translating: '正在翻译...', translationFailed: '翻译暂时不可用，请查看意大利语原文。', openSource: '打开 TPER 原公告', openSourceFailed: '无法打开原公告，请稍后重试。', close: '关闭', updated: '缓存更新', noPeriod: '未在公告中明确写明结束日期', translateSource: '机器翻译由 MyMemory 提供，仅供理解参考。', alert: '注意：该线路有变动信息，点击查看', alerts: '条线路变动',
   },
   'zh-Hant': {
-    title: '公車路線變動', subtitle: 'TPER 博洛尼亞官方服務公告', loading: '正在取得官方路線變動資訊...', unavailable: '暫時無法取得公告，請稍後重新整理。', empty: '近期沒有仍在有效期內的路線變動公告。', all: '全部路線', source: '資訊來源：TPER 官方服務公告 RSS', note: '僅供出行參考；實際服務以 TPER、站牌及現場公告為準。', published: '發布於', period: '有效時段', lines: '涉及路線', details: '公告詳情', original: '義大利語原文', translated: '中文機器翻譯', translate: '翻譯', showOriginal: '查看原文', translating: '正在翻譯...', translationFailed: '翻譯暫時不可用，請查看義大利語原文。', openSource: '開啟 TPER 原公告', close: '關閉', updated: '快取更新', noPeriod: '公告未明確寫明結束日期', translateSource: '機器翻譯由 MyMemory 提供，僅供理解參考。', alert: '注意：該路線有變動資訊，點擊查看', alerts: '條路線變動',
+    title: '公車路線變動', subtitle: 'TPER 博洛尼亞官方服務公告', loading: '正在取得官方路線變動資訊...', unavailable: '暫時無法取得公告，請稍後重新整理。', empty: '近期沒有仍在有效期內的路線變動公告。', all: '全部路線', source: '資訊來源：TPER 官方公共頻道公告', note: '僅供出行參考；實際服務以 TPER、站牌及現場公告為準。', published: '發布於', period: '有效時段', lines: '涉及路線', details: '公告詳情', original: '義大利語原文', translated: '中文機器翻譯', translate: '翻譯', showOriginal: '查看原文', translating: '正在翻譯...', translationFailed: '翻譯暫時不可用，請查看義大利語原文。', openSource: '開啟 TPER 原公告', openSourceFailed: '無法開啟原公告，請稍後重試。', close: '關閉', updated: '快取更新', noPeriod: '公告未明確寫明結束日期', translateSource: '機器翻譯由 MyMemory 提供，僅供理解參考。', alert: '注意：該路線有變動資訊，點擊查看', alerts: '條路線變動',
   },
   en: {
-    title: 'Bus service changes', subtitle: 'Official TPER Bologna notices', loading: 'Loading official service notices...', unavailable: 'Notices are temporarily unavailable. Please refresh later.', empty: 'There are no service-change notices currently within their effective period.', all: 'All lines', source: 'Source: TPER official service-notice RSS', note: 'For travel reference only. Follow TPER, stop signage and on-site notices for actual service.', published: 'Published', period: 'Effective period', lines: 'Affected lines', details: 'Notice details', original: 'Italian original', translated: 'Chinese machine translation', translate: 'Translate', showOriginal: 'Show original', translating: 'Translating...', translationFailed: 'Translation is temporarily unavailable. Please refer to the Italian original.', openSource: 'Open original TPER notice', close: 'Close', updated: 'Cache updated', noPeriod: 'No explicit end date is stated in this notice', translateSource: 'Machine translation by MyMemory; for understanding only.', alert: 'Notice: this line has a service change. Tap to view.', alerts: 'affected lines',
+    title: 'Bus service changes', subtitle: 'Official TPER Bologna notices', loading: 'Loading official service notices...', unavailable: 'Notices are temporarily unavailable. Please refresh later.', empty: 'There are no service-change notices currently within their effective period.', all: 'All lines', source: 'Source: Notices from the official TPER public channel', note: 'For travel reference only. Follow TPER, stop signage and on-site notices for actual service.', published: 'Published', period: 'Effective period', lines: 'Affected lines', details: 'Notice details', original: 'Italian original', translated: 'Chinese machine translation', translate: 'Translate', showOriginal: 'Show original', translating: 'Translating...', translationFailed: 'Translation is temporarily unavailable. Please refer to the Italian original.', openSource: 'Open original TPER notice', openSourceFailed: 'Unable to open the original notice. Please try again later.', close: 'Close', updated: 'Cache updated', noPeriod: 'No explicit end date is stated in this notice', translateSource: 'Machine translation by MyMemory; for understanding only.', alert: 'Notice: this line has a service change. Tap to view.', alerts: 'affected lines',
   },
   it: {
-    title: 'Modifiche al servizio', subtitle: 'Avvisi ufficiali TPER Bologna', loading: 'Caricamento degli avvisi ufficiali...', unavailable: 'Gli avvisi non sono temporaneamente disponibili. Riprova piu tardi.', empty: 'Non ci sono avvisi di modifica del servizio ancora validi.', all: 'Tutte le linee', source: 'Fonte: RSS degli avvisi di servizio ufficiali TPER', note: 'Solo a scopo informativo. Per il servizio effettivo fare riferimento a TPER, paline e avvisi sul posto.', published: 'Pubblicato', period: 'Periodo di validita', lines: 'Linee interessate', details: 'Dettaglio avviso', original: 'Testo originale in italiano', translated: 'Traduzione automatica cinese', translate: 'Traduci', showOriginal: 'Mostra originale', translating: 'Traduzione in corso...', translationFailed: 'La traduzione non e disponibile. Consulta il testo originale in italiano.', openSource: 'Apri avviso originale TPER', close: 'Chiudi', updated: 'Cache aggiornata', noPeriod: 'L avviso non indica una data di fine esplicita', translateSource: 'Traduzione automatica fornita da MyMemory, solo per comprensione.', alert: 'Attenzione: questa linea ha una modifica. Tocca per vedere.', alerts: 'linee interessate',
+    title: 'Modifiche al servizio', subtitle: 'Avvisi ufficiali TPER Bologna', loading: 'Caricamento degli avvisi ufficiali...', unavailable: 'Gli avvisi non sono temporaneamente disponibili. Riprova piu tardi.', empty: 'Non ci sono avvisi di modifica del servizio ancora validi.', all: 'Tutte le linee', source: 'Fonte: Avvisi del canale pubblico ufficiale TPER', note: 'Solo a scopo informativo. Per il servizio effettivo fare riferimento a TPER, paline e avvisi sul posto.', published: 'Pubblicato', period: 'Periodo di validita', lines: 'Linee interessate', details: 'Dettaglio avviso', original: 'Testo originale in italiano', translated: 'Traduzione automatica cinese', translate: 'Traduci', showOriginal: 'Mostra originale', translating: 'Traduzione in corso...', translationFailed: 'La traduzione non e disponibile. Consulta il testo originale in italiano.', openSource: 'Apri avviso originale TPER', openSourceFailed: 'Impossibile aprire l’avviso originale. Riprova più tardi.', close: 'Chiudi', updated: 'Cache aggiornata', noPeriod: 'L avviso non indica una data di fine esplicita', translateSource: 'Traduzione automatica fornita da MyMemory, solo per comprensione.', alert: 'Attenzione: questa linea ha una modifica. Tocca per vedere.', alerts: 'linee interessate',
   },
 } as const;
 
@@ -61,6 +62,7 @@ export default function BusServiceAlertsScreen() {
     setAvailable(result.available);
     setLastSyncedAt(result.lastSyncedAt);
     setLoading(false);
+    return result;
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -80,8 +82,8 @@ export default function BusServiceAlertsScreen() {
   }, [refreshSuccessOpacity]);
 
   const handleRefresh = useCallback(async () => {
-    await load(1000);
-    showSuccessFeedback();
+    const result = await load(1000);
+    if (result.available) showSuccessFeedback();
   }, [load, showSuccessFeedback]);
 
   const lines = useMemo(() => [...new Set(alerts.flatMap((alert) => alert.affected_lines.map(normalizeLine)))].sort(compareLines), [alerts]);
@@ -183,7 +185,7 @@ export default function BusServiceAlertsScreen() {
                 {translating ? <ActivityIndicator size="small" color="#fff" /> : <MaterialIcons name={showTranslation ? 'language' : 'translate'} size={18} color="#fff" />}
                 <Text style={styles.primaryButtonText}>{translating ? copy.translating : showTranslation ? copy.showOriginal : copy.translate}</Text>
               </Pressable>
-              <Pressable onPress={() => Linking.openURL(selected.source_url)} style={[styles.secondaryButton, { borderColor: colors.border }]}>
+              <Pressable onPress={() => { void Linking.openURL(selected.source_url).catch(() => appAlert.alert(copy.details, copy.openSourceFailed)); }} style={[styles.secondaryButton, { borderColor: colors.border }]}>
                 <MaterialIcons name="open-in-new" size={17} color={colors.primary} />
                 <Text style={[styles.secondaryButtonText, { color: colors.primary }]}>{copy.openSource}</Text>
               </Pressable>

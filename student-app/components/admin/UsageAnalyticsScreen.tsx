@@ -5,6 +5,7 @@ import { usePreventRemove } from 'expo-router/react-navigation';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
+import { avatarImageSource } from '../../lib/avatarImageSource';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import { TOOL_USAGE_TOOLS, usageDuration, usageToolLabel } from '../../lib/toolUsageCatalog';
@@ -18,15 +19,17 @@ type Summary = { collection_enabled: boolean; total_registered: number; new_regi
 type Detail = { user: Account | null; totals: Metrics; tools: ToolRow[];
   sessions: { session_id: string; tool: string; started_at: string; last_seen_at: string; duration_ms: number }[] };
 type Users = { total: number; users: UserRow[] };
-const date = (value?: string | null) => value ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Europe/Rome', hour12: false }) : '暂无记录';
+const date = (value?: string | null) => value ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Europe/Rome', hourCycle: 'h23' }) : '暂无记录';
 const metrics = (row: Metrics, people = false) => `${row.visits} 次${people ? ` · ${row.users || 0} 人` : ''} · ${usageDuration(row.duration_ms)}`;
 const toolIcons = { bus: 'bus', train: 'train', dictionary: 'book-alphabet', rate: 'currency-eur', classroom: 'school-outline', studyroom: 'desk', handbook: 'book-open-page-variant-outline', events: 'calendar-star' } as const;
 
 export function UsageAccountAvatar({ uri }: { uri?: string | null }) {
   const { colors } = useTheme();
+  const { session } = useAuth();
   const [failed, setFailed] = useState(false);
+  const source = avatarImageSource(uri, session?.access_token);
   return <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-    {uri && !failed ? <Image source={{ uri }} style={styles.avatarImage} onError={() => setFailed(true)} accessibilityLabel="用户头像" />
+    {source && !failed ? <Image source={source} style={styles.avatarImage} onError={() => setFailed(true)} accessibilityLabel="用户头像" />
       : <MaterialCommunityIcons name="account" size={27} color={colors.textSecondary} />}
   </View>;
 }

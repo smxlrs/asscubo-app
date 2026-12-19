@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { useTheme } from '../../context/ThemeContext';
-import { legalPageUrl } from '../../lib/legalPageUrl';
+import { legalPageRoute, legalPageUrl } from '../../lib/legalPageUrl';
 
 const DELETE_ACCOUNT_URL = 'https://asscubo.it/delete-account';
 
@@ -41,6 +41,12 @@ export default function DeleteAccountScreen() {
           source={{ uri: url }}
           style={styles.webview}
           cacheEnabled={false}
+          onShouldStartLoadWithRequest={({ url: requestedUrl }) => {
+            const route = legalPageRoute(requestedUrl);
+            if (!route || route === '/about/delete-account') return true;
+            router.push(route);
+            return false;
+          }}
           onLoadStart={() => { setLoading(true); setError(false); }}
           onLoadEnd={() => setLoading(false)}
           onError={() => { setLoading(false); setError(true); }}

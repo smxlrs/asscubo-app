@@ -51,14 +51,14 @@ test('registered user list queries the selected page on each focus and details q
   const target = { id: 'target', role: 'student', permissions: [] };
   let timer;
   const globals = {
-    scope: 'viewer:admin', search: 'student', offset: 1000, PAGE_SIZE: 25, userId: 'target',
+    scope: 'viewer:admin', search: 'student', offset: 1000, PAGE_SIZE: 25, userId: 'target', isSuperAdmin: false,
     AbortController, setTimeout: fn => { timer = fn; return 1; }, clearTimeout() {},
     supabase: { rpc: (name, args) => ({ abortSignal: async signal => {
       requests.push({ name, args, signal });
       return { data: [target], error: null };
     } }) },
     setResults: value => results.push(value), setUser: value => results.push(value),
-    setLoading() {}, setFailed() {}, setLoadedScope() {}, setAdminEnabled() {}, setPermissions() {},
+    setLoading() {}, setFailed() {}, setLoadedScope() {}, setAdminEnabled() {}, setPermissions() {}, setCanPublishLegalUpdate() {},
     setLoadError: value => assert.equal(value, ''),
   };
   const focus = screenEffect('app/admin/manage-users.tsx', 'useFocusEffect', globals);

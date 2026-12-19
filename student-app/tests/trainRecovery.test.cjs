@@ -195,6 +195,34 @@ test('server proxy uses web request headers on initial board request and stale-t
   }
 });
 
+test('train proxy preserves paths used by app and reports malformed encoding as a client error', async () => {
+  let handler;
+  const calls = [];
+  load(fs.readFileSync(path.join(root, '../supabase/functions/viaggia-treno-proxy/index.ts'), 'utf8'), {}, {
+    Deno: { serve: fn => { handler = fn; } },
+    fetch: async url => { calls.push(url); return Response.json({ ok: true }); },
+  });
+  const paths = [
+    'autocompletaStazione/VENEZIA%20S.LUCIA', "autocompletaStazione/PORTA%20D'ARNO",
+    'cercaNumeroTrenoTrenoAutocomplete/9406', 'andamentoTreno/S05043/9406',
+    'andamentoTreno/S05043/9406/1796684400000', 'partenze/S05043/Sun%20Oct%2018%202026%2000%3A15%3A00',
+    'arrivi/S05043/Sun%20Oct%2018%202026%2000%3A15%3A00', 'news/0/it',
+  ];
+  for (const endpoint of paths) {
+    const response = await handler({ method: 'GET', url: proxy + '/' + endpoint });
+    assert.equal(response.status, 200, endpoint);
+    assert.ok(calls.at(-1).endsWith('/' + endpoint), endpoint);
+  }
+  assert.equal((await handler({ method: 'GET', url: proxy + '/autocompletaStazione/%' })).status, 400);
+  assert.equal(calls.length, paths.length);
+});
+
+test('train timestamps show the correct Rome date and 00-hour in both seasons', () => {
+  const s = service(async () => { throw Error('not needed'); });
+  assert.equal(s.formatRomeDateTimeFromTimestamp(Date.parse('2026-12-10T23:15:00Z')), '11/12 00:15');
+  assert.equal(s.formatRomeDateTimeFromTimestamp(Date.parse('2026-07-10T22:15:00Z')), '11/07 00:15');
+});
+
 const fullCatalog = load(read('assets/stations.ts')).stations;
 test('Italo station aliases resolve exact identities without choosing an arbitrary city stop', () => {
   const s = service(async () => { throw Error('not needed'); }, {}, fullCatalog);

@@ -9,13 +9,15 @@ const { PGlite } = require(process.env.EVENT_TEST_PGLITE_PATH || '@electric-sql/
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 function load(path, imports, extra = {}) {
   const context = { exports: {}, require: imports, console, Request, Response, URL, URLSearchParams,
-    TextEncoder, ...extra };
+    TextEncoder, AbortSignal, ...extra };
   vm.runInNewContext(ts.transpileModule(read(path), { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
   } }).outputText, context);
   return context.exports;
 }
 const zones = load('../functions/_shared/tper-stop-zones.ts').stopZones;
+const env = { get: key => key === 'SUPABASE_SECRET_KEYS' ? '{"test":"test-key"}' : 'https://local.invalid' };
+const keys = load('../functions/_shared/supabase-keys.ts', undefined, { Deno: { env } });
 assert.equal(zones([{ codice: ' 1 ', codice_zona: ' 500 ' }]).get('1'), '500');
 for (const value of ['', '0', '-1', 'unknown']) {
   assert.equal(zones([{ codice: '1', codice_zona: value }]).get('1'), null);
@@ -56,7 +58,7 @@ try {
 } finally { await db.close(); }
 
 // Run the actual Edge handler with controlled official versions and CSV/GTFS fixtures.
-for (const previous of ['2', '1', null]) {
+for (const previous of ['2', '1', null, 'download-timeout']) {
   let handler, rpcPayload, downloads = 0;
   const client = {
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: {
@@ -70,18 +72,29 @@ for (const previous of ['2', '1', null]) {
     if (name.includes('supabase-js')) return { createClient: () => client };
     if (name.includes('fflate')) return { unzipSync: () => ({ 'stops.txt': new TextEncoder().encode(gtfs) }), strFromU8: bytes => new TextDecoder().decode(bytes) };
     if (name.includes('tper-stop-zones')) return { stopZones: zones };
+    if (name.includes('supabase-keys')) return keys;
     throw new Error(name);
   }, {
-    Deno: { env: { get: key => key === 'SUPABASE_SECRET_KEYS' ? '{"test":"test-key"}' : 'https://local.invalid' } },
-    fetch: async url => {
+    Deno: { env },
+    fetch: async (url, { signal }) => {
+      assert.ok(signal instanceof AbortSignal);
       const file = new URL(url).searchParams.get('filename');
       if (!file) return new Response('filename=gommagtfsbo&version=1 filename=lineefermate&version=1 filename=fermate&version=2');
       downloads++;
+      if (previous === 'download-timeout' && file === 'fermate') {
+        return { ok: true, text: async () => { throw new DOMException('Timed out while reading CSV', 'TimeoutError'); } };
+      }
       return new Response(file === 'fermate' ? 'codice;codice_zona\n1;501' : file === 'lineefermate' ? 'codice_fermata;codice_linea\n1;25' : 'mock zip');
     },
   });
   const response = await handler(new Request('https://local.invalid', { method: 'POST', headers: { apikey: 'test-key' } }));
   const body = await response.json();
+  if (previous === 'download-timeout') {
+    assert.equal(response.status, 502);
+    assert.equal(downloads, 3);
+    assert.equal(rpcPayload, undefined);
+    continue;
+  }
   assert.equal(response.status, 200, JSON.stringify(body));
   assert.equal(body.refreshed, previous !== '2');
   assert.equal(downloads, previous === '2' ? 0 : 3);
@@ -92,3 +105,44 @@ for (const previous of ['2', '1', null]) {
   }
 }
 console.log('PASS: zone parsing, 5000-stop SQL refresh/rollback/permissions, zone-only version changes, initial backfill and unchanged-version skip.');
+
+for (const telegramReady of [true, false]) {
+  let handler, written;
+  const requests = [];
+  const client = {
+    from: table => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }),
+      upsert: async records => {
+        if (table === 'tper_service_alerts') written = records;
+        return {};
+      },
+      delete: () => ({ lt: async () => ({}) }),
+    }),
+  };
+  load('../functions/tper-alerts/index.ts', name => {
+    if (name.includes('/http/server')) return { serve: fn => { handler = fn; } };
+    if (name.includes('supabase-js')) return { createClient: () => client };
+    if (name.includes('supabase-keys')) return keys;
+    throw new Error(name);
+  }, {
+    Deno: { env },
+    fetch: async (url, { signal }) => {
+      assert.ok(signal instanceof AbortSignal);
+      requests.push(new URL(url).hostname);
+      if (requests.length === 1) {
+        if (!telegramReady) {
+          return { ok: true, text: async () => { throw new DOMException('Timed out while reading Telegram', 'TimeoutError'); } };
+        }
+        return new Response('<div class="tgme_widget_message_wrap"><div data-post="TperInfoViabilita/42"><div class="tgme_widget_message_text">Linea 25 &#128652;</div></div></div>');
+      }
+      return new Response('<rss><item><title>Linea 25 &#x1F68C;</title><description>Deviazione</description><guid>tper-25</guid></item></rss>');
+    },
+    console: { warn() {} },
+  });
+  const response = await handler(new Request('https://local.invalid', { method: 'POST', headers: { apikey: 'test-key' } }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(requests, telegramReady ? ['t.me'] : ['t.me', 'www.tper.it']);
+  assert.equal(written.length, 1);
+  assert.match(written[0].title + ' ' + written[0].description, /🚌/);
+}
+console.log('PASS: Telegram remains the first source, timeout falls back to RSS, and both numeric emoji formats decode.');

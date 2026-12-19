@@ -93,7 +93,7 @@
     }
     p, li { color: var(--text-sub); font-size: 15.5px; }
     p { margin: 0 0 14px; }
-    ol, ul { margin: 8px 0 16px; padding-left: 25px; }
+    ol { margin: 8px 0 16px; padding-left: 25px; }
     strong { color: var(--text-main); font-weight: 600; }
     .action-card {
       background: var(--card);
@@ -116,12 +116,12 @@
 <body>
 <main>
 <h1>删除账号与相关数据</h1>
-<p class="subtitle">最后更新: 2026-11-13</p>
+<p class="subtitle">最后更新：2026-12-07</p>
 <div aria-label="选择语言 / 選擇語言 / Select language / Seleziona la lingua" class="language-tabs" role="tablist">
 <button aria-controls="zh" aria-selected="true" class="language-tab" id="tab-zh" role="tab" type="button">简体中文</button>
-<button aria-controls="zh-TW" aria-selected="false" class="language-tab" id="tab-zh-TW" role="tab" type="button">繁體中文</button>
-<button aria-controls="en" aria-selected="false" class="language-tab" id="tab-en" role="tab" type="button">English</button>
-<button aria-controls="it" aria-selected="false" class="language-tab" id="tab-it" role="tab" type="button">Italiano</button>
+<button aria-controls="zh-TW" aria-selected="false" class="language-tab" id="tab-zh-TW" role="tab" type="button" tabindex="-1">繁體中文</button>
+<button aria-controls="en" aria-selected="false" class="language-tab" id="tab-en" role="tab" type="button" tabindex="-1">English</button>
+<button aria-controls="it" aria-selected="false" class="language-tab" id="tab-it" role="tab" type="button" tabindex="-1">Italiano</button>
 </div>
 <section aria-labelledby="tab-zh" class="lang-section" id="zh" lang="zh-CN" role="tabpanel">
 <p>本页面适用于由博洛尼亚大学中国学生学者联谊会（ASSCUBO）开发和运营的“博学”移动应用。我们理解账号及个人数据删除是一项严肃且通常不可逆的请求；因此，您可以通过 App 内自助流程完成删除，也可以在无法使用 App 或无法登录时，通过本页所列联系方式提交删除申请。</p>
@@ -136,27 +136,28 @@
 <li>输入验证码并选择<strong>“确认注销”</strong>。验证通过后，系统将执行删除并退出登录。</li>
 </ol>
 </div>
-<p>该方式为即时自助删除流程。若网络、邮件投递或系统维护等原因导致流程未能完成，请使用下方的邮件申请方式。</p><p class="para"><strong>验证码提示：</strong>请按注册邮箱收到的最新邮件输入验证码。验证码通常为 6 位，10 分钟内有效；多次输错或重新申请后，可能需要稍后重试。邮件延迟、网络状态或 App 版本也可能影响操作，如仍无法完成，可使用下方邮箱申请。请勿向他人提供密码或验证码。</p>
+<p>该方式为即时自助删除流程。若网络、邮件投递或系统维护等原因导致流程未能完成，请使用下方的邮件申请方式。</p><p class="para"><strong>验证码提示：</strong>请在 App 中输入注册邮箱收到的最新 6 位验证码。验证码有效期为 10 分钟。在同一个 15 分钟验证窗口内失败达到 5 次后，后续验证会受限，直至该窗口结束。重新发送验证码不会重置失败次数。如无法完成 App 内验证，请按下文通过邮件申请。请妥善保管密码和验证码。</p>
 <h2>二、无法登录或无法使用 App 时的删除申请</h2>
-<p>请使用您注册“博学”账号时所使用的邮箱，向 <a href="mailto:segreteria@asscubo.it?subject=博学账号删除申请">segreteria@asscubo.it</a> 发送邮件，邮件主题建议写为<strong>“博学账号删除申请”</strong>。为便于我们核验并避免误删，请在邮件中说明：</p>
-<ul>
+<p>如仍可访问注册邮箱，请使用该邮箱向 <a href="mailto:segreteria@asscubo.it?subject=博学账号删除申请">segreteria@asscubo.it</a> 发送邮件，邮件主题建议写为<strong>“博学账号删除申请”</strong>。为便于我们核验并避免误删，请在邮件中说明：</p>
+<ol>
 <li>您希望删除的注册邮箱；</li>
 <li>如您愿意，可补充无法在 App 内自行完成删除的原因（非必填）；</li>
 <li>如适用，您希望同时处理的具体反馈、附件或其他数据请求。</li>
-</ul>
-<p>我们可能通过回复注册邮箱、发送验证码或采取其他合理且必要的身份核验方式确认申请人的身份。核验完成后，我们通常会在合理期限内处理该请求；如存在技术故障、争议处理、法律义务或需要进一步核验的情形，处理时间可能相应延长，我们会在适用范围内告知您。</p><p class="para"><strong>邮件申请说明：</strong>邮件申请由工作人员核验和处理，发送邮件不会立即触发账号删除。说明无法在 App 内操作的原因仅供排查，您可选择是否提供。收到申请后，我们会按隐私政策说明的方式核验并回复；如需补充信息或处理时间有所变化，会通过邮件与您沟通。</p>
+</ol>
+<p class="para"><strong>无法访问注册邮箱时：</strong>如因邮箱停用、学校账号到期或其他原因无法访问原注册邮箱，您可从目前能够收信的邮箱向上述地址提出申请。请注明原注册邮箱、可供回复的联系邮箱（如与发件地址不同），并说明已无法访问原邮箱。工作人员会根据申请情形告知可用的替代核验方式，以及确有必要时需要补充的最低限度资料。请勿在初次邮件中附上证件原件或扫描件，也请勿通过邮件提供密码、登录或注销验证码、恢复码或完整支付凭据。能够提供原邮箱地址本身不足以证明账号归属。在合理核验确认申请人有权提出请求前，我们不会披露该账号的资料或执行删除。若现有信息不足以完成核验，我们会说明可补充的资料或其他处理途径，并依法处理该请求。</p>
+<p>工作人员会根据信息核验身份及申请权限，并在需要时说明后续核验方法。App 内登录和注销验证码只在 App 的相应页面输入。邮件申请的回复期限以收到请求为起点，按隐私政策及适用法律办理。实际完成删除的时间取决于核验、申请范围及依法需处理的事项。我们会按适用规定告知处理结果、进展或延期原因。</p><p class="para"><strong>邮件申请说明：</strong>邮件申请由工作人员核验和处理，发送邮件不会立即触发账号删除。说明无法在 App 内操作的原因仅供排查，您可选择是否提供。收到申请后，我们会按隐私政策说明的方式核验并回复；如需补充信息或处理时间有所变化，会通过邮件与您沟通。</p>
 <h2>三、删除后会删除哪些数据</h2>
-<p>在账号删除流程成功完成后，我们将删除或使其无法再与已删除账号关联的主要账号资料，包括：</p>
-<ul>
+<p>注销成功后，认证账号及与其直接关联的资料会从平台运行系统删除。下列项目按其与账号的关联方式处理。独立保留的记录及其适用条件见第四节。</p>
+<ol>
 <li>认证账号、注册邮箱及与登录相关的账号标识；</li>
 <li>昵称、头像及个人资料中的相关信息；</li>
 <li>与账号关联且由本平台控制的推送令牌、账号偏好及相应的服务记录；</li>
 <li>在技术和业务上可随账号一并删除的活动报名与其他关联数据。</li>
-</ul>
+</ol>
 <p><strong>请注意：</strong>删除账号后通常无法恢复。请在提交删除前自行确认是否仍需要保留任何信息或服务记录。</p><p class="para">我们记录登录用户的有限工具使用信息，包括账号标识、工具类别、访问时间、最后活跃时间及估算前台时长，并可结合注册及最近登录时间生成服务统计。注销成功后，关联访问记录从运行数据库一并删除，注册及最近登录信息随认证账号删除；基于现存记录计算的次数、人数和时长也会相应变化，不单独保留永久个人使用历史。</p><p class="para"><strong>报名与其他内容：</strong>删除账号可能影响已有报名并释放相应名额，请先确认是否仍有需要处理的活动事项。反馈附件或其他独立内容如需一并删除，可在邮件中提供便于查找的信息。重新注册相同邮箱不会自动恢复旧账号资料或报名；卸载 App、退出登录或暂时停用也不等于删除账号。</p>
 <h2>四、可能继续保留的数据及原因</h2>
 <p>在合法、必要且范围最小化的前提下，部分数据可能不会因账号删除而在同一时刻被自动清除，包括为处理既有反馈、解决争议、防止滥用、履行法律义务、保护平台安全或完成常规备份恢复流程所必需的记录。此类记录仅会在相应目的所需的合理期限内保留，并不会被用于广告营销、出售、出租或向无关第三方提供。</p>
-<p>如您曾主动提交反馈附件、公开链接或其他独立于账号资料的内容，且希望一并处理，请在删除申请中明确说明；我们会在确认权属、技术可行性及适用法律要求后处理。</p><p class="para">工具访问记录按访问开始时间保留最近 90 天，并由定期任务清理；日常清理执行时间可能带来短暂技术延迟。此期限不影响注销成功时关联记录的删除，不应被解释为注销后仍一律保存 90 天。</p><p class="para"><strong>本地文件与备份：</strong>账号删除主要处理平台运行数据库中的账号及关联信息。手机上的缓存、截图或自行导出的文件，可能仍需您在设备中清理；第三方独立保存的内容，也需根据其处理方式另行联系。备份如有保留，仅供必要的安全维护和系统恢复，并按相应安排清理；恢复系统时也会落实已完成的删除请求。</p><p class="para"><strong>保留信息的处理：</strong>确有必要继续保留的少量记录，仅用于对应的反馈处理、安全维护或适用要求，并限制访问和使用范围，不作为无限期保存所有账号信息的理由。如您希望了解某项数据是否已删除，可通过本页邮箱询问。</p>
+<p>如您曾主动提交反馈附件、公开链接或其他独立于账号资料的内容，且希望一并处理，请在删除申请中明确说明；我们会在确认权属、技术可行性及适用法律要求后处理。</p><p class="para">工具访问记录按访问开始时间保留最近 90 天，并由定期任务清理；日常清理执行时间可能带来短暂技术延迟。此期限不影响注销成功时关联记录的删除，不应被解释为注销后仍一律保存 90 天。</p><p class="para"><strong>本地文件、备份与系统恢复：</strong>账号删除主要处理平台运行数据库中的账号及关联信息。手机上的缓存、截图或自行导出的文件，可能仍需您在设备中清理；第三方独立保存的内容，也需根据其处理方式另行联系。备份如有保留，仅供必要的安全维护和系统恢复，并按相应安排清理。因数据库故障、数据损坏、托管服务中断、安全事件或其他影响系统正常运行的情形，我们可能在必要时使用备份恢复系统。恢复较早的备份时，先前已删除的账号或相关资料可能重新出现在运行系统中。如我们发现此类情况，或您通过本页所列邮箱告知我们，我们会核对可用记录，并依适用法律处理。</p><p class="para"><strong>保留信息的处理：</strong>与账号解除关联的记录仍可能含有原邮件地址、留言、附件或其他可识别信息。此类记录继续按个人信息保护，仅在处理反馈、维护安全或履行适用义务所需的范围和期限内保留，并限制访问。您可通过本页邮箱单独查询或申请删除。</p>
 <h2>五、更多隐私信息与联系</h2>
 <p>关于“博学”如何处理个人信息、第三方服务、推送通知、保留期限与您的其他数据权利，请同时参阅本平台的<a href="https://asscubo.it/privacy.html">隐私政策</a>。若您对账号删除、数据范围或处理进度有任何疑问，可通过 <a href="mailto:segreteria@asscubo.it">segreteria@asscubo.it</a> 联系 ASSCUBO。</p><p class="para">如您希望访问、删除、反对或限制处理使用信息而不注销账号，可通过本页联系方式提出具体请求。我们将核验并依法评估，处理范围及依据见 <a href="https://asscubo.it/privacy.html">隐私政策</a>。App 当前没有个人统计开关，关闭通知或定位权限不会自动停止此项处理；邮件请求也不是即时自动停采操作。</p>
 </section>
@@ -173,29 +174,33 @@
 <li>輸入驗證碼並選擇<strong>“確認註銷”</strong>。驗證透過後，系統將執行刪除並退出登入。</li>
 </ol>
 </div>
-<p>該方式為即時自助刪除流程。若網路、郵件投遞或系統維護等原因導致流程未能完成，請使用下方的郵件申請方式。</p><p class="para"><strong>驗證碼提示：</strong>請按註冊郵箱收到的最新郵件輸入驗證碼。驗證碼通常為 6 位，10 分鐘內有效；多次輸錯或重新申請後，可能需要稍後重試。郵件延遲、網路狀態或 App 版本也可能影響操作，如仍無法完成，可使用下方郵箱申請。請勿向他人提供密碼或驗證碼。</p>
+<p>該方式為即時自助刪除流程。若網路、郵件投遞或系統維護等原因導致流程未能完成，請使用下方的郵件申請方式。</p><p class="para"><strong>驗證碼提示：</strong>請在 App 中輸入註冊信箱收到的最新 6 位驗證碼。驗證碼有效期為 10 分鐘。在同一個 15 分鐘驗證視窗內失敗達 5 次後，後續驗證會受限，直至該視窗結束。重新寄送驗證碼不會重設失敗次數。如無法完成 App 內驗證，請依下文透過郵件申請。請妥善保管密碼及驗證碼。</p>
 <h2>二、無法登入或無法使用 App 時的刪除申請</h2>
-<p>請使用您註冊“博學”帳號時所使用的郵箱，向 <a href="mailto:segreteria@asscubo.it?subject=博学账号删除申请">segreteria@asscubo.it</a> 傳送郵件，郵件主題建議寫為<strong>“博學帳號刪除申請”</strong>。為便於我們核驗並避免誤刪，請在郵件中說明：</p>
-<ul>
+<p>如仍可存取註冊信箱，請使用該信箱向 <a href="mailto:segreteria@asscubo.it?subject=博学账号删除申请">segreteria@asscubo.it</a> 傳送郵件，郵件主題建議寫為<strong>“博學帳號刪除申請”</strong>。為便於我們核驗並避免誤刪，請在郵件中說明：</p>
+<ol>
 <li>您希望刪除的註冊郵箱；</li>
 <li>如您願意，可補充無法在 App 內自行完成刪除的原因（非必填）；</li>
 <li>如適用，您希望同時處理的具體反饋、附件或其他資料請求。</li>
-</ul>
-<p>我們可能透過回覆註冊郵箱、傳送驗證碼或採取其他合理且必要的身份核驗方式確認申請人的身份。核驗完成後，我們通常會在合理期限內處理該請求；如存在技術故障、爭議處理、法律義務或需要進一步核驗的情形，處理時間可能相應延長，我們會在適用範圍內告知您。</p><p class="para"><strong>郵件申請說明：</strong>郵件申請由工作人員核驗和處理，傳送郵件不會立即觸發帳號刪除。說明無法在 App 內操作的原因僅供排查，您可選擇是否提供。收到申請後，我們會按隱私政策說明的方式核驗並回復；如需補充資訊或處理時間有所變化，會透過郵件與您溝通。</p>
+</ol>
+<p class="para"><strong>無法存取註冊信箱時：</strong>如因信箱停用、學校帳號到期或其他原因無法存取原註冊信箱，您可從目前能收信的信箱向上述地址提出申請。請註明原註冊信箱、可供回覆的聯絡信箱（如與寄件地址不同），並說明已無法存取原信箱。工作人員會依申請情況告知可用的替代核驗方式，以及確有必要時需補充的最低限度資料。請勿在首封郵件中附上證件正本或掃描檔，也請勿透過郵件提供密碼、登入或註銷驗證碼、復原碼或完整付款憑據。僅提供原信箱地址不足以證明帳號歸屬。在合理核驗確認申請人有權提出請求前，我們不會揭露該帳號的資料或執行刪除。若現有資訊不足以完成核驗，我們會說明可補充的資料或其他處理途徑，並依法處理該請求。</p>
+<p>工作人員會依資訊核驗身分及申請權限，並在需要時說明後續核驗方式。App 內登入和註銷驗證碼只在 App 的相應頁面輸入。郵件申請的回覆期限以收到請求為起點，依隱私政策及適用法律辦理。實際完成刪除的時間取決於核驗、申請範圍及依法需處理的事項。我們會依適用規定告知處理結果、進度或延期原因。</p><p class="para"><strong>郵件申請說明：</strong>郵件申請由工作人員核驗和處理，傳送郵件不會立即觸發帳號刪除。說明無法在 App 內操作的原因僅供排查，您可選擇是否提供。收到申請後，我們會按隱私政策說明的方式核驗並回復；如需補充資訊或處理時間有所變化，會透過郵件與您溝通。</p>
 <h2>三、刪除後會刪除哪些資料</h2>
-<p>在帳號刪除流程成功完成後，我們將刪除或使其無法再與已刪除帳號關聯的主要帳號資料，包括：</p>
-<ul>
+<p>註銷成功後，驗證帳號及與其直接關聯的資料會從平台運作系統刪除。下列項目依其與帳號的關聯方式處理。獨立保留的記錄及適用條件見第四節。</p>
+<ol>
 <li>認證帳號、註冊郵箱及與登入相關的帳號標識；</li>
 <li>暱稱、頭像及個人資料中的相關資訊；</li>
 <li>與帳號關聯且由本平臺控制的推送令牌、帳號偏好及相應的服務記錄；</li>
 <li>在技術和業務上可隨帳號一併刪除的活動報名與其他關聯資料。</li>
-</ul>
+</ol>
 <p><strong>請注意：</strong>刪除帳號後通常無法恢復。請在提交刪除前自行確認是否仍需要保留任何資訊或服務記錄。</p><p class="para">我們記錄登入使用者的有限工具使用資訊，包括帳號標識、工具類別、訪問時間、最後活躍時間及估算前台時長，並可結合註冊及最近登入時間生成服務統計。註銷成功後，關聯訪問記錄從執行資料庫一併刪除，註冊及最近登入資訊隨認證帳號刪除；基於現存記錄計算的次數、人數和時長也會相應變化，不單獨保留永久個人使用歷史。</p><p class="para"><strong>報名與其他內容：</strong>刪除帳號可能影響已有報名並釋放相應名額，請先確認是否仍有需要處理的活動事項。反饋附件或其他獨立內容如需一併刪除，可在郵件中提供便於查詢的資訊。重新註冊相同郵箱不會自動恢復舊帳號資料或報名；解除安裝 App、退出登入或暫時停用也不等於刪除帳號。</p>
 <h2>四、可能繼續保留的資料及原因</h2>
 <p>在合法、必要且範圍最小化的前提下，部分資料可能不會因帳號刪除而在同一時刻被自動清除，包括為處理既有反饋、解決爭議、防止濫用、履行法律義務、保護平臺安全或完成常規備份恢復流程所必需的記錄。此類記錄僅會在相應目的所需的合理期限內保留，並不會被用於廣告營銷、出售、出租或向無關第三方提供。</p>
-<p>如您曾主動提交反饋附件、公開連結或其他獨立於帳號資料的內容，且希望一併處理，請在刪除申請中明確說明；我們會在確認權屬、技術可行性及適用法律要求後處理。</p><p class="para">工具訪問記錄按訪問開始時間保留最近 90 天，並由定期任務清理；日常清理執行時間可能帶來短暫技術延遲。此期限不影響註銷成功時關聯記錄的刪除，不應被解釋為註銷後仍一律儲存 90 天。</p><p class="para"><strong>本地檔案與備份：</strong>帳號刪除主要處理平臺執行資料庫中的帳號及關聯資訊。手機上的快取、截圖或自行匯出的檔案，可能仍需您在裝置中清理；第三方獨立儲存的內容，也需根據其處理方式另行聯絡。備份如有保留，僅供必要的安全維護和系統恢復，並按相應安排清理；恢復系統時也會落實已完成的刪除請求。</p><p class="para"><strong>保留資訊的處理：</strong>確有必要繼續保留的少量記錄，僅用於對應的反饋處理、安全維護或適用要求，並限制訪問和使用範圍，不作為無限期儲存所有帳號資訊的理由。如您希望瞭解某項資料是否已刪除，可透過本頁郵箱詢問。</p>
+<p>如您曾主動提交反饋附件、公開連結或其他獨立於帳號資料的內容，且希望一併處理，請在刪除申請中明確說明；我們會在確認權屬、技術可行性及適用法律要求後處理。</p><p class="para">工具訪問記錄按訪問開始時間保留最近 90 天，並由定期任務清理；日常清理執行時間可能帶來短暫技術延遲。此期限不影響註銷成功時關聯記錄的刪除，不應被解釋為註銷後仍一律儲存 90 天。</p><p class="para"><strong>本地檔案、備份與系統還原：</strong>帳號刪除主要處理平臺執行資料庫中的帳號及關聯資訊。手機上的快取、截圖或自行匯出的檔案，可能仍需您在裝置中清理；第三方獨立儲存的內容，也需根據其處理方式另行聯絡。備份如有保留，僅供必要的安全維護和系統恢復，並按相應安排清理。因資料庫故障、資料毀損、代管服務中斷、安全事件或其他影響系統正常運作的情形，我們可能在必要時使用備份還原系統。從較早的備份還原時，先前已刪除的帳號或相關資料可能重新出現在運作中的系統。若我們發現此類情況，或您透過本頁所列信箱告知我們，我們會核對可用紀錄，並依適用法律處理。</p><p class="para"><strong>保留資訊的處理：</strong>與帳號解除關聯的記錄仍可能包含原電子郵件地址、留言、附件或其他可識別資訊。此類記錄繼續依個人資料保護，僅在處理意見回饋、維護安全或履行適用義務所需的範圍和期限內保留，並限制存取。您可透過本頁信箱另行查詢或申請刪除。</p>
 <h2>五、更多隱私資訊與聯絡</h2>
 <p>關於“博學”如何處理個人資訊、第三方服務、推送通知、保留期限與您的其他資料權利，請同時參閱本平臺的<a href="https://asscubo.it/privacy.html">隱私政策</a>。若您對帳號刪除、資料範圍或處理進度有任何疑問，可透過 <a href="mailto:segreteria@asscubo.it">segreteria@asscubo.it</a> 聯絡 ASSCUBO。</p><p class="para">如您希望訪問、刪除、反對或限制處理使用資訊而不註銷帳號，可透過本頁聯絡方式提出具體請求。我們將核驗並依法評估，處理範圍及依據見 <a href="https://asscubo.it/privacy.html">隱私政策</a>。App 當前沒有個人統計開關，關閉通知或定位許可權不會自動停止此項處理；郵件請求也不是即時自動停採操作。</p>
+<p class="para" style="font-style:italic; color: var(--text-muted); font-size: 14px;">
+        如本文件的繁體中文版與簡體中文版有歧義或不一致，以簡體中文版為準。
+</p>
 </section>
 <section aria-labelledby="tab-en" class="lang-section" hidden="" id="en" lang="en" role="tabpanel">
 <p>This page applies to the Boxue mobile application developed and operated by the Chinese Students and Scholars Association of the University of Bologna (ASSCUBO). We understand that deleting an account and personal data is a serious request that is ordinarily irreversible; accordingly, you may complete deletion through the in-app self-service flow, or, if you cannot use the App or cannot sign in, submit a deletion request through the contact method listed on this page.</p>
@@ -210,29 +215,33 @@
 <li>Enter the code and select <strong>Confirm Deletion</strong>. Once the verification succeeds, the system will complete deletion and sign you out.</li>
 </ol>
 </div>
-<p>This is the immediate self-service deletion route. If the flow cannot be completed because of network availability, email delivery, maintenance, or another technical reason, please use the email request route below.</p><p class="para"><strong>Verification code tips:</strong>Use the latest email sent to your registered address. Codes are normally six digits and valid for 10 minutes; repeated mistakes or a new request may require trying again later. Email delays, connectivity or App version can affect the process. If you cannot complete it, use the email below. Do not share passwords or codes.</p>
+<p>This is the immediate self-service deletion route. If the flow cannot be completed because of network availability, email delivery, maintenance, or another technical reason, please use the email request route below.</p><p class="para"><strong>Verification code tips:</strong> Enter the latest six-digit code sent to your registered email in the App. It is valid for 10 minutes. After five failed attempts in the same 15-minute verification window, further attempts are restricted until that window ends. Requesting a new code does not reset the attempt count. If you cannot complete in-app verification, use the email route below. Keep passwords and verification codes private.</p>
 <h2>2. Deletion Request When You Cannot Sign In or Use the App</h2>
-<p>Send an email from the address registered with Boxue to <a href="mailto:segreteria@asscubo.it?subject=Boxue%20Account%20Deletion%20Request">segreteria@asscubo.it</a> with the suggested subject line <strong>“Boxue Account Deletion Request”</strong>. To enable us to verify the request and avoid an incorrect deletion, please state:</p>
-<ul>
+<p>If you still have access to the address registered with Boxue, send an email from that address to <a href="mailto:segreteria@asscubo.it?subject=Boxue%20Account%20Deletion%20Request">segreteria@asscubo.it</a> with the suggested subject line <strong>“Boxue Account Deletion Request”</strong>. To enable us to verify the request and avoid an incorrect deletion, please state:</p>
+<ol>
 <li>the email address of the account you wish to delete;</li>
 <li>optionally, the reason you cannot complete deletion in the App; and</li>
 <li>where relevant, any specific feedback, attachment, or other data request you would like us to consider together with the account deletion.</li>
-</ul>
-<p>We may verify the request by replying to the registered address, sending a verification code, or using another reasonable and necessary identity-verification method. Once verification is complete, we will ordinarily process the request within a reasonable period. Where a technical issue, dispute, legal obligation, security concern, or further verification is necessary, the processing period may be extended and we will provide information where appropriate.</p><p class="para"><strong>About email requests:</strong>Staff check and handle email requests; sending an email does not immediately delete an account. Explaining why the App route is unavailable is optional and helps troubleshooting. We verify and respond as described in the Privacy Policy and contact you by email if further information or more time is needed.</p>
+</ol>
+<p class="para"><strong>If you no longer have access to the registered address:</strong> If your registered mailbox has been closed, your university account has expired, or you otherwise cannot access that address, you may submit a request to the address above from an email account you can currently use. State the original registered address, a contact address if it differs from the sending address, and that you can no longer access the original mailbox. Depending on the circumstances, staff will explain any available alternative verification method and the minimum additional information required, if any. Please do not attach original or scanned identity documents to your initial email or send passwords, sign-in or deletion codes, recovery codes, or full payment details by email. Providing the original address alone does not establish entitlement to the account. We will not disclose account information or carry out deletion before reasonably verifying that you are entitled to make the request. If we cannot complete verification on the available information, we will explain what else may be provided or what other options are available and handle the request in accordance with applicable law.</p>
+<p>Staff verify identity and entitlement based on the information available and explain any further verification required. App sign-in and deletion codes are entered only on the relevant App screen. The response period for email requests runs from receipt under the Privacy Policy and applicable law. Completion depends on verification, the scope of the request and matters that must be addressed by law. We will communicate the outcome, progress or reasons for an extension as required.</p><p class="para"><strong>About email requests:</strong> Staff check and handle email requests; sending an email does not immediately delete an account. Explaining why the App route is unavailable is optional and helps troubleshooting. We verify and respond as described in the Privacy Policy and contact you by email if further information or more time is needed.</p>
 <h2>3. Data Deleted Following a Successful Request</h2>
-<p>After an account-deletion process has been successfully completed, we will delete, or make no longer capable of being associated with the deleted account, the principal account information under our control, including:</p>
-<ul>
+<p>After successful deletion, the authentication account and directly linked profile data are removed from the live system. The items below are handled according to how they are linked to the account. Section 4 describes records kept separately and the conditions for retention.</p>
+<ol>
 <li>the authentication account, registered email address, and account identifiers connected with sign-in;</li>
 <li>profile information, including the nickname and avatar;</li>
 <li>account-associated push token, preferences, and relevant service records; and</li>
 <li>event registrations and other associated records that can technically and operationally be deleted with the account.</li>
-</ul>
-<p><strong>Please note:</strong> account deletion is normally irreversible. Before submitting a request, please decide whether you still require any information or service record connected with the account.</p><p class="para">We record limited tool usage information of signed-in users, including account identifier, tool category, visit times, last activity and estimated foreground duration, and may combine it with registration and last sign-in timestamps for service statistics. Successful deletion removes linked visits from the operational database and registration and sign-in information with authentication. Counts, users and duration computed from remaining records change accordingly; no separate permanent personal usage history is kept.</p><p class="para"><strong>Registrations and other content:</strong>Deleting an account may affect registrations and release places, so check any outstanding event matters first. To include feedback attachments or other separate content, provide information that helps us find them. Registering the same email does not restore the old profile or registrations; uninstalling, signing out or taking a break does not delete the account.</p>
+</ol>
+<p><strong>Please note:</strong> account deletion is normally irreversible. Before submitting a request, please decide whether you still require any information or service record connected with the account.</p><p class="para">We record limited tool usage information of signed-in users, including account identifier, tool category, visit times, last activity and estimated foreground duration, and may combine it with registration and last sign-in timestamps for service statistics. Successful deletion removes linked visits from the operational database and registration and sign-in information with authentication. Counts, users and duration computed from remaining records change accordingly; no separate permanent personal usage history is kept.</p><p class="para"><strong>Registrations and other content:</strong> Deleting an account may affect registrations and release places, so check any outstanding event matters first. To include feedback attachments or other separate content, provide information that helps us find them. Registering the same email does not restore the old profile or registrations; uninstalling, signing out or taking a break does not delete the account.</p>
 <h2>4. Data That May Be Retained and Why</h2>
 <p>Subject to the principles of lawfulness, necessity, and data minimisation, certain information may not be erased automatically at the same moment as an account. This may include records needed to handle existing feedback, resolve disputes, prevent abuse, comply with legal obligations, protect platform security, or complete ordinary backup and recovery processes. Such information will be retained only for the reasonable period required for the relevant purpose and will not be used for advertising, marketing, sale, rental, or disclosure to unrelated third parties.</p>
-<p>If you have submitted feedback attachments, public links, or other material that is independent from profile information and you wish it to be considered for deletion as well, please identify it clearly in your request. We will address it after considering ownership, technical feasibility, and applicable legal requirements.</p><p class="para">Tool visits are retained for the most recent 90 days from visit start and removed by scheduled cleanup, with a possible short technical delay. This does not prevent deletion of linked visits on successful account deletion and does not mean keeping them for 90 days after account deletion.</p><p class="para"><strong>Local files and backups:</strong>Account deletion mainly covers the account and linked information in our operational database. Device caches, screenshots and exports may need local cleanup; independently held third-party content may require contacting that service. Any retained backups are limited to necessary security and recovery, follow their cleanup arrangements and apply completed deletion requests on restoration.</p><p class="para"><strong>Handling retained information:</strong>Any limited records that still need to be kept are used only for the related feedback, security or applicable requirements, with restricted access and use. This is not a reason to retain all account information indefinitely. Ask through the email on this page if you would like to know whether particular data has been removed.</p>
+<p>If you have submitted feedback attachments, public links, or other material that is independent from profile information and you wish it to be considered for deletion as well, please identify it clearly in your request. We will address it after considering ownership, technical feasibility, and applicable legal requirements.</p><p class="para">Tool visits are retained for the most recent 90 days from visit start and removed by scheduled cleanup, with a possible short technical delay. This does not prevent deletion of linked visits on successful account deletion and does not mean keeping them for 90 days after account deletion.</p><p class="para"><strong>Local files, backups and system recovery:</strong> Account deletion mainly covers the account and linked information in our operational database. Device caches, screenshots and exports may need local cleanup; independently held third-party content may require contacting that service. Any retained backups are kept for essential security and recovery and cleaned up according to the applicable schedule. We may restore the system from a backup when necessary following a database failure, data corruption, a hosting service outage, a security incident or another event affecting normal system operation. Restoring an earlier backup may bring a previously deleted account or related data back into the operational system. If we discover this or you notify us at the email address on this page, we will check available records and handle the matter in accordance with applicable law.</p><p class="para"><strong>Handling retained information:</strong> Records unlinked from an account may still contain the original email address, messages, attachments or other identifying details. They remain protected as personal data, with access restricted and retention limited to what is needed to address feedback, maintain security or meet applicable obligations. You may enquire about or request deletion of these records separately by using the email on this page.</p>
 <h2>5. Further Privacy Information and Contact</h2>
 <p>For information on how Boxue processes personal data, uses third-party services and push notifications, applies retention periods, and handles your other data-protection rights, please also review the <a href="https://asscubo.it/privacy.html">Platform Privacy Policy</a>. If you have any question about account deletion, the scope of data, or the status of a request, contact ASSCUBO at <a href="mailto:segreteria@asscubo.it">segreteria@asscubo.it</a>.</p><p class="para">For access, erasure, objection or restriction of usage information without account deletion, submit a specific request through the contact on this page. We verify and assess requests under applicable law; see the <a href="https://asscubo.it/privacy.html">Privacy Policy</a> for scope and basis. The App has no individual analytics switch; notification or location permissions do not stop this processing, and email does not trigger immediate automatic cessation.</p>
+<p class="para" style="font-style:italic; color: var(--text-muted); font-size: 14px;">
+        In the event of any discrepancy or inconsistency between the English version and the Simplified Chinese version of this document, the Simplified Chinese version shall prevail.
+</p>
 </section>
 <section aria-labelledby="tab-it" class="lang-section" hidden="" id="it" lang="it" role="tabpanel">
 <p>Questa pagina si applica all'applicazione mobile Boxue sviluppata e gestita dall'Associazione degli Studenti e Studiosi Cinesi dell'Università di Bologna (ASSCUBO). Comprendiamo che l'eliminazione dell'account e dei dati personali costituisce una richiesta seria e normalmente irreversibile; pertanto, potete completare l'eliminazione tramite la procedura autonoma nell'app oppure, se non potete utilizzare l'app o accedere al vostro account, presentare una richiesta di eliminazione attraverso il contatto indicato in questa pagina.</p>
@@ -247,29 +256,33 @@
 <li>Inserisci il codice e seleziona <strong>Conferma Eliminazione</strong>. Dopo una verifica positiva, il sistema completerà l'eliminazione e terminerà la sessione.</li>
 </ol>
 </div>
-<p>Questa è la procedura di eliminazione autonoma e immediata. Se non può essere completata per indisponibilità della rete, mancata consegna dell'e-mail, manutenzione o altra causa tecnica, utilizza la procedura di richiesta via e-mail riportata di seguito.</p><p class="para"><strong>Indicazioni sul codice:</strong>Usate l’ultima e-mail ricevuta all’indirizzo registrato. Il codice, normalmente di sei cifre, vale 10 minuti; errori ripetuti o nuove richieste possono richiedere un nuovo tentativo più tardi. Ritardi, rete o versione dell’app possono influire. Se non riuscite, usate l’e-mail sotto. Non condividete password o codici.</p>
+<p>Questa è la procedura di eliminazione autonoma e immediata. Se non può essere completata per indisponibilità della rete, mancata consegna dell'e-mail, manutenzione o altra causa tecnica, utilizza la procedura di richiesta via e-mail riportata di seguito.</p><p class="para"><strong>Indicazioni sul codice:</strong> Inserisci nell’app l’ultimo codice a sei cifre ricevuto all’indirizzo registrato. È valido per 10 minuti. Dopo cinque tentativi falliti nella stessa finestra di verifica di 15 minuti, i tentativi successivi sono limitati fino alla fine della finestra. Richiedere un nuovo codice non azzera il conteggio. Se non riesci a completare la verifica nell’app, usa la procedura via e-mail descritta sotto. Mantieni riservati password e codici.</p>
 <h2>2. Richiesta di eliminazione se non puoi accedere o usare l'app</h2>
-<p>Invia un'e-mail dall'indirizzo registrato su Boxue a <a href="mailto:segreteria@asscubo.it?subject=Richiesta%20di%20eliminazione%20account%20Boxue">segreteria@asscubo.it</a>, con oggetto consigliato <strong>“Richiesta di eliminazione account Boxue”</strong>. Per consentirci di verificare la richiesta ed evitare eliminazioni errate, indica:</p>
-<ul>
+<p>Se hai ancora accesso all’indirizzo registrato su Boxue, invia un’e-mail da quell’indirizzo a <a href="mailto:segreteria@asscubo.it?subject=Richiesta%20di%20eliminazione%20account%20Boxue">segreteria@asscubo.it</a>, con oggetto consigliato <strong>“Richiesta di eliminazione account Boxue”</strong>. Per consentirci di verificare la richiesta ed evitare eliminazioni errate, indica:</p>
+<ol>
 <li>l'indirizzo e-mail dell'account che desideri eliminare;</li>
 <li>facoltativamente, il motivo per cui non puoi completare la procedura nell’app; e</li>
 <li>se pertinente, eventuali allegati di feedback, collegamenti pubblici o altre richieste specifiche di dati da valutare insieme all'eliminazione dell'account.</li>
-</ul>
-<p>Potremmo verificare la richiesta rispondendo all'indirizzo registrato, inviando un codice di verifica o usando un'altra modalità di verifica dell'identità ragionevole e necessaria. Una volta completata la verifica, tratteremo normalmente la richiesta entro un periodo ragionevole. In caso di problema tecnico, controversia, obbligo legale, esigenza di sicurezza o ulteriore verifica, il termine può essere esteso e forniremo informazioni quando appropriato.</p><p class="para"><strong>Informazioni sulle richieste via e-mail:</strong>Le richieste sono verificate e gestite dal personale: l’invio non elimina subito l’account. Spiegare difficoltà nell’app è facoltativo e aiuta l’assistenza. Verifichiamo e rispondiamo come descritto nell’informativa, contattandovi per eventuali informazioni o tempi aggiuntivi.</p>
+</ol>
+<p class="para"><strong>Se non hai più accesso all’indirizzo registrato:</strong> Se la casella registrata è stata disattivata, il tuo account universitario è scaduto o non puoi più accedervi per altri motivi, puoi presentare la richiesta all’indirizzo indicato sopra da una casella che puoi utilizzare. Indica l’indirizzo registrato originariamente, un recapito di risposta se diverso dall’indirizzo mittente e il fatto che non puoi più accedere alla casella originaria. In base al caso, il personale indicherà gli eventuali metodi alternativi di verifica e le informazioni aggiuntive strettamente necessarie. Non allegare alla prima e-mail originali o scansioni di documenti d’identità e non inviare per e-mail password, codici di accesso o di cancellazione, codici di recupero o dati di pagamento completi. La sola indicazione dell’indirizzo originario non dimostra la titolarità dell’account. Prima di aver verificato in modo ragionevole che hai titolo a presentare la richiesta, non comunicheremo dati dell’account né procederemo alla sua eliminazione. Se le informazioni disponibili non consentono di completare la verifica, indicheremo quali informazioni puoi integrare o quali altri percorsi sono disponibili e gestiremo la richiesta secondo la normativa applicabile.</p>
+<p>Il personale verifica identità e legittimazione sulla base delle informazioni disponibili e indica gli eventuali passaggi ulteriori. I codici di accesso e cancellazione dell’app si inseriscono solo nella relativa schermata. Il termine di risposta alle richieste via e-mail decorre dalla ricezione secondo l’informativa sulla privacy e la legge applicabile. Il completamento dipende dalla verifica, dall’ambito della richiesta e dagli adempimenti di legge. Comunicheremo esito, stato o motivi dell’eventuale proroga secondo le norme applicabili.</p><p class="para"><strong>Informazioni sulle richieste via e-mail:</strong> Le richieste sono verificate e gestite dal personale: l’invio non elimina subito l’account. Spiegare difficoltà nell’app è facoltativo e aiuta l’assistenza. Verifichiamo e rispondiamo come descritto nell’informativa, contattandovi per eventuali informazioni o tempi aggiuntivi.</p>
 <h2>3. Dati eliminati dopo una richiesta completata con successo</h2>
-<p>Dopo il completamento della procedura di eliminazione, elimineremo, oppure renderemo non più associabili all'account eliminato, le principali informazioni sull'account sotto il nostro controllo, tra cui:</p>
-<ul>
+<p>Dopo l’eliminazione riuscita, l’account di autenticazione e i dati direttamente associati al profilo sono rimossi dal sistema operativo del servizio. Le voci seguenti sono trattate secondo il loro collegamento con l’account. La sezione 4 descrive i dati conservati separatamente e le condizioni applicabili.</p>
+<ol>
 <li>l'account di autenticazione, l'e-mail registrata e gli identificativi collegati all'accesso;</li>
 <li>le informazioni del profilo, inclusi nickname e avatar;</li>
 <li>il token di notifica associato all'account, le preferenze e le pertinenti registrazioni del servizio; e</li>
 <li>le iscrizioni agli eventi e gli altri dati associati che possono essere eliminati tecnicamente e operativamente insieme all'account.</li>
-</ul>
-<p><strong>Nota importante:</strong> l'eliminazione dell'account è normalmente irreversibile. Prima di inviare la richiesta, verifica se hai ancora necessità di informazioni o registrazioni di servizio collegate all'account.</p><p class="para">Registriamo informazioni limitate d’uso degli utenti autenticati, tra cui identificativo dell’account, strumento, orari, ultima attività e durata stimata in primo piano, eventualmente combinate con registrazione e ultimo accesso per statistiche. La cancellazione riuscita elimina visite associate dal database operativo e informazioni di registrazione e accesso con l’autenticazione. I conteggi sui dati residui cambiano e non conserviamo separatamente una cronologia personale permanente.</p><p class="para"><strong>Iscrizioni e altri contenuti:</strong>Eliminare l’account può incidere sulle iscrizioni e liberare posti: controllate prima le attività ancora da gestire. Per includere allegati o contenuti separati, fornite informazioni utili a trovarli. Registrare la stessa e-mail non ripristina profilo o iscrizioni; disinstallare, uscire o sospendere l’uso non elimina l’account.</p>
+</ol>
+<p><strong>Nota importante:</strong> l'eliminazione dell'account è normalmente irreversibile. Prima di inviare la richiesta, verifica se hai ancora necessità di informazioni o registrazioni di servizio collegate all'account.</p><p class="para">Registriamo informazioni limitate d’uso degli utenti autenticati, tra cui identificativo dell’account, strumento, orari, ultima attività e durata stimata in primo piano, eventualmente combinate con registrazione e ultimo accesso per statistiche. La cancellazione riuscita elimina visite associate dal database operativo e informazioni di registrazione e accesso con l’autenticazione. I conteggi sui dati residui cambiano e non conserviamo separatamente una cronologia personale permanente.</p><p class="para"><strong>Iscrizioni e altri contenuti:</strong> Eliminare l’account può incidere sulle iscrizioni e liberare posti: controllate prima le attività ancora da gestire. Per includere allegati o contenuti separati, fornite informazioni utili a trovarli. Registrare la stessa e-mail non ripristina profilo o iscrizioni; disinstallare, uscire o sospendere l’uso non elimina l’account.</p>
 <h2>4. Dati che possono essere conservati e relative ragioni</h2>
 <p>Nel rispetto dei principi di liceità, necessità e minimizzazione dei dati, alcune informazioni potrebbero non essere cancellate automaticamente nello stesso momento dell'account. Ciò può includere registrazioni necessarie per gestire feedback già inviati, risolvere controversie, prevenire abusi, adempiere obblighi di legge, proteggere la sicurezza della piattaforma o completare i normali processi di backup e recupero. Tali informazioni saranno conservate solo per il periodo ragionevole necessario alla relativa finalità e non saranno utilizzate per pubblicità, marketing, vendita, noleggio o comunicazione a terzi non collegati.</p>
-<p>Se hai inviato allegati di feedback, collegamenti pubblici o altri materiali indipendenti dalle informazioni del profilo e desideri che siano considerati per l'eliminazione, identificali chiaramente nella richiesta. Li valuteremo considerando titolarità, fattibilità tecnica e requisiti legali applicabili.</p><p class="para">Le visite sono conservate per gli ultimi 90 giorni dall’inizio e rimosse mediante pulizia pianificata, con possibili brevi ritardi tecnici. Questo non impedisce l’eliminazione delle visite associate alla cancellazione dell’account e non significa mantenerle per 90 giorni dopo tale cancellazione.</p><p class="para"><strong>File locali e backup:</strong>La cancellazione riguarda soprattutto account e informazioni associate nel database operativo. Cache, screenshot ed esportazioni possono richiedere pulizia sul dispositivo; per contenuti autonomi di terzi può occorrere contattare il servizio. Eventuali backup sono limitati a sicurezza e ripristino necessari, seguono i relativi tempi di pulizia e tengono conto delle cancellazioni già completate.</p><p class="para"><strong>Gestione delle informazioni conservate:</strong>Eventuali dati limitati ancora necessari servono solo al relativo feedback, sicurezza o requisiti applicabili, con accessi e usi limitati. Non giustificano conservazione indefinita di tutti i dati. Per sapere se un dato è stato rimosso, scrivete all’e-mail della pagina.</p>
+<p>Se hai inviato allegati di feedback, collegamenti pubblici o altri materiali indipendenti dalle informazioni del profilo e desideri che siano considerati per l'eliminazione, identificali chiaramente nella richiesta. Li valuteremo considerando titolarità, fattibilità tecnica e requisiti legali applicabili.</p><p class="para">Le visite sono conservate per gli ultimi 90 giorni dall’inizio e rimosse mediante pulizia pianificata, con possibili brevi ritardi tecnici. Questo non impedisce l’eliminazione delle visite associate alla cancellazione dell’account e non significa mantenerle per 90 giorni dopo tale cancellazione.</p><p class="para"><strong>File locali, backup e ripristino del sistema:</strong> La cancellazione riguarda soprattutto account e informazioni associate nel database operativo. Cache, screenshot ed esportazioni possono richiedere pulizia sul dispositivo; per contenuti autonomi di terzi può occorrere contattare il servizio. Eventuali backup sono conservati per esigenze di sicurezza e ripristino ed eliminati secondo i tempi previsti. Se necessario, possiamo ripristinare il sistema da un backup in caso di guasto del database, danneggiamento dei dati, interruzione del servizio di hosting, incidente di sicurezza o altro evento che comprometta il normale funzionamento del sistema. Ripristinare un backup precedente può far ricomparire nel sistema in uso un account già eliminato o i relativi dati. Se rileviamo questa situazione o ce la segnali all’indirizzo e-mail indicato in questa pagina, verifichiamo le registrazioni disponibili e gestiamo il caso secondo la legge applicabile.</p><p class="para"><strong>Gestione delle informazioni conservate:</strong> I dati scollegati dall’account possono ancora contenere l’indirizzo e-mail originale, messaggi, allegati o altri elementi identificativi. Restano protetti come dati personali, con accesso limitato e conservazione per il tempo necessario a gestire feedback, mantenere la sicurezza o adempiere agli obblighi applicabili. Puoi chiedere informazioni o richiederne separatamente la cancellazione tramite l’indirizzo indicato in questa pagina.</p>
 <h2>5. Ulteriori informazioni sulla privacy e contatti</h2>
 <p>Per informazioni sul trattamento dei dati personali da parte di Boxue, sui servizi di terze parti, sulle notifiche push, sui periodi di conservazione e sugli altri diritti in materia di protezione dei dati, consulta anche l’<a href="https://asscubo.it/privacy.html">Informativa sulla privacy della Piattaforma</a>. Per qualsiasi domanda sull'eliminazione dell'account, sull'ambito dei dati o sullo stato della richiesta, contatta ASSCUBO a <a href="mailto:segreteria@asscubo.it">segreteria@asscubo.it</a>.</p><p class="para">Per accesso, cancellazione, opposizione o limitazione delle informazioni d’uso senza eliminare l’account, presentate una richiesta specifica ai contatti della pagina. Verifichiamo e valutiamo secondo la legge; per ambito e base consultate l’<a href="https://asscubo.it/privacy.html">Informativa sulla privacy</a>. Non esiste un interruttore individuale: disattivare notifiche o posizione non ferma il trattamento e l’e-mail non determina cessazione automatica immediata.</p>
+<p class="para" style="font-style:italic; color: var(--text-muted); font-size: 14px;">
+        In caso di discrepanza o incongruenza tra la versione italiana e la versione in cinese semplificato del presente documento, prevale la versione in cinese semplificato.
+</p>
 </section>
 </main>
 <footer>© ASSCUBO · 博学 / Boxue</footer>
@@ -283,19 +296,19 @@
       const pageLabels = {
   "zh": {
     "title": "删除账号与相关数据",
-    "updated": "最后更新: 2026-11-13"
+    "updated": "最后更新：2026-12-07"
   },
   "zh-TW": {
     "title": "刪除帳號與相關資料",
-    "updated": "最後更新: 2026-11-13"
+    "updated": "最後更新：2026-12-07"
   },
   "en": {
     "title": "Account Deletion and Data Requests",
-    "updated": "Last updated: 2026-11-13"
+    "updated": "Last updated: 2026-12-07"
   },
   "it": {
     "title": "Eliminazione dell’account e dei dati",
-    "updated": "Ultimo aggiornamento: 2026-11-13"
+    "updated": "Ultimo aggiornamento: 2026-12-07"
   }
 };
       const selectLanguage = (language) => {
@@ -304,17 +317,38 @@
           section.hidden = id !== language;
         });
         tabs.forEach((tab) => {
-          tab.setAttribute('aria-selected', String(tab.getAttribute('aria-controls') === language));
+          const selected = tab.getAttribute('aria-controls') === language;
+          tab.setAttribute('aria-selected', String(selected));
+          tab.tabIndex = selected ? 0 : -1;
         });
         document.documentElement.lang = language === 'zh' ? 'zh-CN' : language;
+        const legalPaths = new Set(['/privacy.html', '/terms.html', '/delete-account']);
+        document.querySelectorAll('a[href^="https://asscubo.it/"]').forEach((link) => {
+          const url = new URL(link.href);
+          if (!legalPaths.has(url.pathname)) return;
+          url.searchParams.set('lang', language);
+          link.href = url.href;
+        });
         const labels = pageLabels[language];
         document.querySelector('main h1').textContent = labels.title;
         document.querySelector('.page-subtitle, .subtitle').textContent = labels.updated;
         document.title = labels.title + ' | ' + (language === 'zh' ? '博学' : language === 'zh-TW' ? '博學' : 'Boxue') + ' · ASSCUBO';
       };
 
-      tabs.forEach((tab) => {
+      tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => selectLanguage(tab.getAttribute('aria-controls')));
+        tab.addEventListener('keydown', (event) => {
+          const next = {
+            ArrowLeft: (index + tabs.length - 1) % tabs.length,
+            ArrowRight: (index + 1) % tabs.length,
+            Home: 0,
+            End: tabs.length - 1,
+          }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          tabs[next].click();
+          tabs[next].focus();
+        });
       });
       const requested = new URLSearchParams(window.location.search).get('lang');
       const preferred = (requested || navigator.language || '').toLowerCase();

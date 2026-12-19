@@ -114,7 +114,10 @@ test('exchange-rate screen shows the HTTP reason instead of claiming an empty re
     fetchWithDeadline: async () => new Response('<html>maintenance</html>', { status: 503 }),
     requireSuccessfulResponse: network.requireSuccessfulResponse, networkErrorKey: network.networkErrorKey,
     networkErrorText: messages.networkErrorText, language: 'it',
-    setRates() {}, setLastUpdated: value => errors.push(value), setInputValues() {},
+    snapshot: { current: { rates: { EUR: 1, CNY: 8 }, updatedAt: 1760000000000 } },
+    setUpdateError: value => errors.push(value),
+    setRates() { assert.fail('refresh failure must preserve rates'); },
+    setInputValues() { assert.fail('refresh failure must preserve amounts'); },
     showToast: value => notices.push(value),
   };
   vm.runInNewContext(ts.transpileModule('export const ' + handler.getText(ast), {

@@ -1,13 +1,15 @@
 import { getFeedbackMedia } from '../../lib/feedbackMedia';
+import { feedbackImageSource, openFeedbackAttachment } from '../../lib/feedbackAttachment';
 import { localDateInput } from '../../lib/eventTime';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, FlatList, Alert, ActivityIndicator, Image, Modal, ScrollView, TextInput } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { sendExpoPushMessages } from '../../lib/expoPush';
 
 type Feedback = {
   id: string;
@@ -27,15 +29,25 @@ const STATUS_DETAILS = {
   read: { label: '已读', color: '#3B82F6', icon: 'email-open-outline' },
   resolved: { label: '已解决', color: '#10B981', icon: 'check-circle-outline' },
 };
+const PAGE_SIZE = 25;
 
 export default function ManageFeedbacksScreen() {
   const { colors, isDark } = useTheme();
-  const { profile, user } = useAuth();
+  const { profile, user, session, hasAdminPermission } = useAuth();
+  const scope = user && profile?.id === user.id && !profile.is_banned && hasAdminPermission('feedback.manage') ? user.id : null;
   
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeFilter, setActiveFilter] = useState<'all' | 'unread' | 'read' | 'resolved'>('all');
+  const [offset, setOffset] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [loadedPage, setLoadedPage] = useState('');
+  const pageKey = scope + ':' + activeFilter + ':' + offset;
+  const list = useRef<FlatList<Feedback>>(null);
+  const sendingReply = useRef(false);
   
   // Modal for detail view and status selection
   const [selectedFeedback, setSelectedFeedback] = useState<Feedback | null>(null);
@@ -46,29 +58,47 @@ export default function ManageFeedbacksScreen() {
   // Image Viewer Modal
   const [activeImageUrl, setActiveImageUrl] = useState<string | null>(null);
 
-  const fetchFeedbacks = async () => {
+  useFocusEffect(useCallback(() => {
+    if (!scope) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setFailed(false);
+    async function fetchFeedbacks() {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('feedbacks')
         .select('*')
-        .order('created_at', { ascending: false });
-
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false });
+      if (activeFilter !== 'all') query = query.eq('status', activeFilter);
+      const { data, error } = await query.range(offset, offset + PAGE_SIZE).abortSignal(controller.signal);
+      if (controller.signal.aborted) return;
       if (error) throw error;
-      if (data) {
-        setFeedbacks(data as Feedback[]);
+      const rows = (data ?? []) as Feedback[];
+      if (!rows.length && offset > 0) {
+        setOffset(Math.max(0, offset - PAGE_SIZE));
+        return;
       }
+      setFeedbacks(rows.slice(0, PAGE_SIZE));
+      setHasMore(rows.length > PAGE_SIZE);
+      setLoadedPage(pageKey);
     } catch (e) {
-      console.error('Error fetching feedbacks:', e);
-      Alert.alert('加载失败', '无法拉取意见反馈数据，请重试。');
+      if (!controller.signal.aborted) setFailed(true);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
+    }
+    void fetchFeedbacks();
+    return () => controller.abort();
+  }, [scope, activeFilter, offset, revision, pageKey]));
+  const refreshPage = () => setRevision(value => value + 1);
+  const changePage = (next: number) => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+    setOffset(next);
   };
-
-  useEffect(() => {
-    fetchFeedbacks();
-  }, []);
 
   const handleStatusChange = async (feedbackId: string, newStatus: 'unread' | 'read' | 'resolved') => {
     try {
@@ -80,10 +110,11 @@ export default function ManageFeedbacksScreen() {
       if (error) throw error;
 
       setFeedbacks(prev => prev.map(f => f.id === feedbackId ? { ...f, status: newStatus } : f));
+      refreshPage();
       
       // Sync local active feedback if detail modal is open
       if (selectedFeedback && selectedFeedback.id === feedbackId) {
-        setSelectedFeedback(prev => prev ? { ...prev, status: newStatus } : null);
+        setSelectedFeedback(prev => prev?.id === feedbackId ? { ...prev, status: newStatus } : prev);
       }
     } catch (err: any) {
       console.error(err);
@@ -92,49 +123,44 @@ export default function ManageFeedbacksScreen() {
   };
 
   const handleSendReply = async () => {
-    if (!selectedFeedback) return;
+    if (!selectedFeedback || sendingReply.current || !scope) return;
     if (!replyText.trim()) {
       Alert.alert('提示', '请填写回复内容。');
       return;
     }
 
+    sendingReply.current = true;
     setIsSendingReply(true);
     try {
-      const now = new Date().toISOString();
-      const adminName = profile?.name || user?.email || '管理员';
-      const { error } = await supabase
-        .from('feedbacks')
-        .update({
-          reply: replyText.trim(),
-          replied_at: now,
-          replied_by_name: adminName,
-          status: 'resolved'
-        })
-        .eq('id', selectedFeedback.id);
-
+      const { data, error } = await supabase.rpc('admin_reply_to_feedback', {
+        p_feedback_id: selectedFeedback.id, p_reply: replyText.trim(),
+      });
       if (error) throw error;
-
-      setFeedbacks(prev => prev.map(f => f.id === selectedFeedback.id ? { 
-        ...f, 
-        reply: replyText.trim(), 
-        replied_at: now, 
-        replied_by_name: adminName,
-        status: 'resolved' 
-      } : f));
-
-      setSelectedFeedback(prev => prev ? { 
-        ...prev, 
-        reply: replyText.trim(), 
-        replied_at: now, 
-        replied_by_name: adminName,
-        status: 'resolved' 
-      } : null);
-
+      const saved = data.feedback as Feedback;
+      setFeedbacks(prev => prev.map(f => f.id === saved.id ? saved : f));
+      setSelectedFeedback(prev => prev?.id === saved.id ? saved : prev);
+      refreshPage();
+      if (!data.changed) {
+        Alert.alert('提示', '回复内容没有变化。');
+        return;
+      }
+      const tokens = (data.tokens ?? []) as string[];
+      if (tokens.length) {
+        const result = await sendExpoPushMessages(tokens.map(to => ({
+          to, title: '意见反馈回复', body: '您的意见反馈已有新回复。',
+          sound: 'default' as const, data: { type: 'feedback_reply' },
+        })));
+        if (!result.success) {
+          Alert.alert('回复成功', '回复已保存，但部分推送未能确认发送成功。');
+          return;
+        }
+      }
       Alert.alert('回复成功', '已发送回复，反馈状态已更新为“已解决”。');
     } catch (err: any) {
       console.error(err);
       Alert.alert('发送失败', err.message || '网络错误，请重试。');
     } finally {
+      sendingReply.current = false;
       setIsSendingReply(false);
     }
   };
@@ -158,6 +184,7 @@ export default function ManageFeedbacksScreen() {
               if (error) throw error;
 
               setFeedbacks(prev => prev.filter(f => f.id !== feedback.id));
+              refreshPage();
               setShowDetailModal(false);
               setSelectedFeedback(null);
               Alert.alert('已删除', '意见反馈记录已成功删除。');
@@ -171,7 +198,7 @@ export default function ManageFeedbacksScreen() {
     );
   };
 
-  const filteredFeedbacks = feedbacks.filter(f => {
+  const filteredFeedbacks = (scope && loadedPage === pageKey ? feedbacks : []).filter(f => {
     if (activeFilter === 'all') return true;
     return f.status === activeFilter;
   });
@@ -270,7 +297,7 @@ export default function ManageFeedbacksScreen() {
                 styles.tabButton,
                 isActive && { borderBottomColor: filterColor }
               ]}
-              onPress={() => setActiveFilter(filter)}
+              onPress={() => { changePage(0); setActiveFilter(filter); }}
             >
               <Text style={[
                 styles.tabButtonText,
@@ -283,12 +310,13 @@ export default function ManageFeedbacksScreen() {
         })}
       </View>
 
-      {loading ? (
+      {scope && loading && !refreshing && loadedPage !== pageKey ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : (
         <FlatList
+          ref={list}
           data={filteredFeedbacks}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
@@ -296,8 +324,22 @@ export default function ManageFeedbacksScreen() {
           refreshing={refreshing}
           onRefresh={() => {
             setRefreshing(true);
-            fetchFeedbacks();
+            refreshPage();
           }}
+          ListHeaderComponent={failed ? (
+            <Pressable onPress={refreshPage}><Text style={{ textAlign: 'center', color: colors.primary }}>加载失败，点击重试</Text></Pressable>
+          ) : null}
+          ListFooterComponent={scope && loadedPage === pageKey && (offset > 0 || hasMore) ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 16 }}>
+              <Pressable disabled={loading || offset === 0} onPress={() => changePage(offset - PAGE_SIZE)}>
+                <Text style={{ color: offset === 0 ? colors.textMuted : colors.primary }}>上一页</Text>
+              </Pressable>
+              <Text style={{ color: colors.textSecondary }}>第 {offset / PAGE_SIZE + 1} 页</Text>
+              <Pressable disabled={loading || !hasMore} onPress={() => changePage(offset + PAGE_SIZE)}>
+                <Text style={{ color: hasMore ? colors.primary : colors.textMuted }}>下一页</Text>
+              </Pressable>
+            </View>
+          ) : null}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <MaterialCommunityIcons name="message-outline" size={48} color={colors.textMuted} />
@@ -360,14 +402,14 @@ export default function ManageFeedbacksScreen() {
                           <Pressable
                             key={attachment.url}
                             style={[styles.videoAttachmentCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
-                            onPress={() => Alert.alert('视频附件', attachment.url)}
+                            onPress={() => openFeedbackAttachment(attachment.url).catch(() => Alert.alert('无法打开附件', '请稍后重试。'))}
                           >
                             <MaterialCommunityIcons name="video-outline" size={28} color={colors.primaryLight} />
                             <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 6 }}>视频 {index + 1}</Text>
                           </Pressable>
                         ) : (
                           <Pressable key={attachment.url} onPress={() => setActiveImageUrl(attachment.url)}>
-                            <Image source={{ uri: attachment.url }} style={styles.attachmentImage} resizeMode="cover" />
+                            <Image source={feedbackImageSource(attachment.url, session?.access_token)} style={styles.attachmentImage} resizeMode="cover" />
                           </Pressable>
                         )
                       ))}
@@ -492,7 +534,7 @@ export default function ManageFeedbacksScreen() {
       >
         <Pressable style={styles.imageOverlay} onPress={() => setActiveImageUrl(null)}>
           {activeImageUrl && (
-            <Image source={{ uri: activeImageUrl }} style={styles.zoomImage} resizeMode="contain" />
+            <Image source={feedbackImageSource(activeImageUrl, session?.access_token)} style={styles.zoomImage} resizeMode="contain" />
           )}
           <Pressable style={styles.closeZoomBtn} onPress={() => setActiveImageUrl(null)}>
             <MaterialCommunityIcons name="close" size={24} color="#FFFFFF" />

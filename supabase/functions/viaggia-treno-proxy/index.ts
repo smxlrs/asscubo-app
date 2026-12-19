@@ -15,7 +15,7 @@ const upstreamHeaders = {
 };
 
 // Keep this proxy read-only and limited to the public ViaggiaTreno endpoints used by the app.
-const ALLOWED_PATH = /^(?:autocompletaStazione|cercaNumeroTrenoTrenoAutocomplete|andamentoTreno|partenze|arrivi|news)\/[A-Za-z0-9._~+%: '\-]+(?:\/[A-Za-z0-9._~+%: '\-]+){0,3}$/;
+const ALLOWED_PATH = /^(?:autocompletaStazione|cercaNumeroTrenoTrenoAutocomplete|andamentoTreno|partenze|arrivi|news)\/[A-Za-z0-9._~+: '\-]+(?:\/[A-Za-z0-9._~+: '\-]+){0,3}$/;
 
 function json(body: unknown, status: number) {
   return new Response(JSON.stringify(body), {
@@ -60,7 +60,17 @@ Deno.serve(async (request) => {
     .filter((index) => index >= 0)
     .sort((a, b) => a - b)[0];
   const incoming = endpointIndex === undefined ? '' : pathname.slice(endpointIndex + 1);
-  if (!ALLOWED_PATH.test(decodeURIComponent(incoming))) return json({ error: 'Endpoint not allowed' }, 404);
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(incoming);
+  } catch {
+    return json({ error: 'Malformed endpoint encoding' }, 400);
+  }
+  const decodedSegments = decodedPath.split('/');
+  if (!ALLOWED_PATH.test(decodedPath) || decodedSegments.length !== incoming.split('/').length
+    || decodedSegments.some((segment) => segment === '.' || segment === '..')) {
+    return json({ error: 'Endpoint not allowed' }, 404);
+  }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10_000);
@@ -75,7 +85,7 @@ Deno.serve(async (request) => {
     // ViaggiaTreno returns [] for a midnight/stale board timestamp. Retry
     // station boards once with the server's current Rome time so clients with
     // an incorrect device clock still receive the live board.
-    const isBoard = /^(?:partenze|arrivi)\//.test(decodeURIComponent(incoming));
+    const isBoard = decodedSegments[0] === 'partenze' || decodedSegments[0] === 'arrivi';
     if (isBoard && upstream.ok) {
       const text = new TextDecoder().decode(body).trim();
       if (text === '[]') {

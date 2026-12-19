@@ -1,10 +1,12 @@
 import { isWebsiteArticleUrl, websiteArticleReaderScript } from '../../lib/websiteArticleReader';
 import { articleImageLoadingScript, articleImageLoadingStyles, imageLoadingMessages } from '../../lib/imageLoading';
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, ActivityIndicator, Linking, Share, BackHandler } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { notificationShareText } from '../../lib/notificationContent';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { supabase } from '../../lib/supabase';
 
@@ -22,24 +24,40 @@ const LOCALIZED = {
     articleNotFound: '文章不存在或已被删除',
     publishDate: '发布日期：',
     details: '详情',
+    more: '更多选项',
+    browser: '在浏览器中打开',
+    share: '分享',
+    refresh: '刷新',
   },
   'zh-Hant': {
     articleDetails: '文章詳情',
     articleNotFound: '文章不存在或已被刪除',
     publishDate: '發布日期：',
     details: '詳情',
+    more: '更多選項',
+    browser: '在瀏覽器中開啟',
+    share: '分享',
+    refresh: '重新整理',
   },
   en: {
     articleDetails: 'Article Details',
     articleNotFound: 'Article does not exist or has been deleted',
     publishDate: 'Published: ',
     details: 'Details',
+    more: 'More options',
+    browser: 'Open in browser',
+    share: 'Share',
+    refresh: 'Refresh',
   },
   it: {
     articleDetails: 'Dettagli Articolo',
     articleNotFound: 'L\'articolo non esiste o è stato eliminato',
     publishDate: 'Data di pubblicazione: ',
     details: 'Dettagli',
+    more: 'Altre opzioni',
+    browser: 'Apri nel browser',
+    share: 'Condividi',
+    refresh: 'Aggiorna',
   }
 };
 
@@ -48,15 +66,42 @@ const getLocalDateString = (dateStr: string, lang: string) => {
   return new Date(dateStr).toLocaleDateString(locale, { timeZone: 'Europe/Rome' });
 };
 
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/(tabs)');
+}
+
+function openExternalLink(url: string) {
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(url)) {
+    void Linking.openURL(url).catch(() => console.warn('Could not open article link'));
+  }
+}
+
 export default function ArticleDetailScreen() {
   const { colors, isDark, t, language } = useTheme();
   const { id, url, title: queryTitle } = useLocalSearchParams<{ id: string; url?: string; title?: string }>();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
+  const insets = useSafeAreaInsets();
   
   const [loading, setLoading] = useState(true);
   const [article, setArticle] = useState<ArticleData | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const webView = useRef<WebView>(null);
 
   useEffect(() => {
+    if (!menuOpen) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setMenuOpen(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [menuOpen]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setArticle(null);
     async function loadArticle() {
       if (id === 'web') {
         // Direct WebURL Mode (e.g. clicked notification link)
@@ -81,6 +126,7 @@ export default function ArticleDetailScreen() {
           .eq('is_published', true)
           .maybeSingle();
 
+        if (!active) return;
         if (data) {
           setArticle(data as ArticleData);
         } else {
@@ -91,6 +137,7 @@ export default function ArticleDetailScreen() {
             .eq('id', id)
             .maybeSingle();
 
+          if (!active) return;
           if (notifError) throw notifError;
           if (notifData) {
             setArticle({
@@ -107,12 +154,54 @@ export default function ArticleDetailScreen() {
       } catch (e) {
         console.warn('Failed to load article/notification detail:', e);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     loadArticle();
-  }, [id, url, queryTitle, language]);
+    return () => { active = false; };
+  }, [id, url, queryTitle, language, revision]);
+
+  const hasWebLink = !!article?.link && /^https?:\/\//i.test(article.link);
+  const refresh = () => {
+    setMenuOpen(false);
+    if (article?.link && webView.current) webView.current.reload();
+    else setRevision(value => value + 1);
+  };
+  const share = () => {
+    setMenuOpen(false);
+    if (!article) return;
+    const message = [article.title, hasWebLink ? article.link : notificationShareText(article.content)].filter(Boolean).join('\n\n');
+    void Share.share({ title: article.title, message }).catch(() => console.warn('Could not share article'));
+  };
+
+  const menuButton = (
+    <Pressable style={styles.moreButton} accessibilityRole="button" accessibilityLabel={localized.more} onPress={() => setMenuOpen(value => !value)}>
+      <MaterialCommunityIcons name="dots-horizontal" size={25} color={colors.primaryLight} />
+    </Pressable>
+  );
+  const menu = menuOpen && (
+    <View style={styles.menuOverlay}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)} />
+      <View style={[styles.menu, { top: insets.top + 56, backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Pressable style={styles.menuItem} accessibilityRole="button" disabled={!hasWebLink} onPress={() => {
+          setMenuOpen(false);
+          if (article?.link) openExternalLink(article.link);
+        }}>
+          <MaterialCommunityIcons name="open-in-new" size={20} color={hasWebLink ? colors.primaryLight : colors.textMuted} />
+          <Text style={{ color: hasWebLink ? colors.textPrimary : colors.textMuted }}>{localized.browser}</Text>
+        </Pressable>
+        <Pressable style={styles.menuItem} accessibilityRole="button" onPress={share}>
+          <MaterialCommunityIcons name="share-variant-outline" size={20} color={colors.primaryLight} />
+          <Text style={{ color: colors.textPrimary }}>{localized.share}</Text>
+        </Pressable>
+        <Pressable style={styles.menuItem} accessibilityRole="button" onPress={refresh}>
+          <MaterialCommunityIcons name="refresh" size={20} color={colors.primaryLight} />
+          <Text style={{ color: colors.textPrimary }}>{localized.refresh}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
 
   if (loading) {
     return (
@@ -126,7 +215,10 @@ export default function ArticleDetailScreen() {
     return (
       <SafeAreaView style={[styles.container, styles.center, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
         <Text style={{ color: colors.textSecondary }}>{localized.articleNotFound}</Text>
-        <Pressable style={[styles.backTextButton, { backgroundColor: colors.primary }]} onPress={() => router.back()}>
+        <Pressable style={[styles.backTextButton, { backgroundColor: colors.primary }]} onPress={refresh}>
+          <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>{localized.refresh}</Text>
+        </Pressable>
+        <Pressable style={[styles.backTextButton, { backgroundColor: colors.primary }]} onPress={goBack}>
           <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>{t('back')}</Text>
         </Pressable>
       </SafeAreaView>
@@ -177,22 +269,29 @@ export default function ArticleDetailScreen() {
           }
         }
 
-        // Try injecting style immediately
-        injectStyle();
-
-        // Also inject when DOMContentLoaded is fired
-        window.addEventListener('DOMContentLoaded', () => {
+        function applyStyles() {
           injectStyle();
           ${isDark ? `
+            if (!document.documentElement || !document.body) return;
             document.documentElement.setAttribute('data-theme', 'dark');
             document.body.setAttribute('data-theme', 'dark');
             document.documentElement.classList.add('theme-dark');
             document.body.classList.add('theme-dark');
           ` : ''}
-        });
+        }
+
+        if (window.__boxueWechatReader) {
+          window.__boxueWechatReader();
+          return;
+        }
+        window.__boxueWechatReader = applyStyles;
+        applyStyles();
+        if (document.readyState === 'loading') {
+          window.addEventListener('DOMContentLoaded', applyStyles, { once: true });
+        }
 
         // Set up periodic check to ensure dynamically rendered parts are overridden
-        const interval = setInterval(injectStyle, 50);
+        const interval = setInterval(applyStyles, 50);
         setTimeout(() => clearInterval(interval), 3000);
       })();
       true;
@@ -202,17 +301,19 @@ export default function ArticleDetailScreen() {
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
         {/* Custom Header */}
         <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-          <Pressable style={styles.backButton} onPress={() => router.back()}>
+          <Pressable style={styles.backButton} onPress={goBack}>
             <View style={[styles.backArrow, { borderColor: colors.primaryLight }]} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
             {article.title}
           </Text>
-          <View style={styles.headerPlaceholder} />
+          {menuButton}
         </View>
 
         {/* WebView */}
         <WebView
+          ref={webView}
+          originWhitelist={['*']}
           source={{ uri: article.link }}
           injectedJavaScriptBeforeContentLoaded={isWebsiteArticleUrl(article.link) ? websiteArticleReaderScript(colors, isDark) : injectedJSBeforeContent}
           injectedJavaScript={isWebsiteArticleUrl(article.link) ? websiteArticleReaderScript(colors, isDark) : injectedJSBeforeContent}
@@ -226,8 +327,14 @@ export default function ArticleDetailScreen() {
           mixedContentMode="never"
           domStorageEnabled={true}
           javaScriptEnabled={true}
-          onShouldStartLoadWithRequest={(request) => request.url.startsWith('https://')}
+          onShouldStartLoadWithRequest={(request) => {
+            if (/^https:\/\//i.test(request.url)) return true;
+            if (/^(mailto:|tel:)/i.test(request.url)) openExternalLink(request.url);
+            return false;
+          }}
+          onOpenWindow={({ nativeEvent }) => openExternalLink(nativeEvent.targetUrl)}
         />
+        {menu}
       </SafeAreaView>
     );
   }
@@ -295,22 +402,29 @@ export default function ArticleDetailScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       {/* Custom Header */}
       <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
+        <Pressable style={styles.backButton} onPress={goBack}>
           <View style={[styles.backArrow, { borderColor: colors.primaryLight }]} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
           {article.title}
         </Text>
-        <View style={styles.headerPlaceholder} />
+        {menuButton}
       </View>
 
       {/* Styled Local Web Content */}
       <WebView
         originWhitelist={['*']}
         source={{ html: localHtml }}
+        onShouldStartLoadWithRequest={({ url }) => {
+          if (url === 'about:blank' || url.startsWith('about:blank#') || url.startsWith('data:text/html')) return true;
+          openExternalLink(url);
+          return false;
+        }}
+        onOpenWindow={({ nativeEvent }) => openExternalLink(nativeEvent.targetUrl)}
         style={{ flex: 1, backgroundColor: colors.background }}
         startInLoadingState
       />
+      {menu}
     </SafeAreaView>
   );
 }
@@ -351,8 +465,38 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     maxWidth: '70%',
   },
-  headerPlaceholder: {
+  moreButton: {
     width: 50,
+    height: 48,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  menuOverlay: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+  },
+  menu: {
+    position: 'absolute',
+    right: 12,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 4,
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+  },
+  menuItem: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
   },
   backTextButton: {
     paddingHorizontal: 20,

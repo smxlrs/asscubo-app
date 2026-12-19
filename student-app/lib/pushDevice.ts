@@ -12,15 +12,14 @@ function serial<T>(job: () => Promise<T>): Promise<T> {
 export async function syncPushDevice(token?: string, expectedUserId?: string | null) {
   const generation = epoch;
   return serial(async () => {
-    if (generation !== epoch) return;
-    if (token) await AsyncStorage.setItem(TOKEN_KEY, token);
+    if (generation !== epoch) return false;
     const currentToken = token || await AsyncStorage.getItem(TOKEN_KEY);
-    if (!currentToken) return;
+    if (!currentToken) return false;
     const { data: { session } } = await supabase.auth.getSession();
-    if (generation !== epoch) return;
-    if (detaching && session) return;
+    if (generation !== epoch) return false;
+    if (detaching && session) return false;
     if (!session) detaching = false;
-    if (expectedUserId !== undefined && (session?.user.id ?? null) !== expectedUserId) return;
+    if (expectedUserId !== undefined && (session?.user.id ?? null) !== expectedUserId) return false;
     const enabled = await AsyncStorage.getItem('@ag_notification_global') !== 'false';
     const quiet = await AsyncStorage.getItem('@ag_notification_dnd') === 'true';
     const pendingToken = await AsyncStorage.getItem(DETACH_KEY);
@@ -29,8 +28,19 @@ export async function syncPushDevice(token?: string, expectedUserId?: string | n
       if (error) throw error;
       await AsyncStorage.removeItem(DETACH_KEY);
     }
+    if (generation !== epoch) return false;
+    const previousToken = await AsyncStorage.getItem(TOKEN_KEY);
+    if (token && previousToken && previousToken !== token && pendingToken !== previousToken && pendingToken !== 'true') {
+      await AsyncStorage.setItem(DETACH_KEY, previousToken);
+      const { error } = await supabase.rpc('configure_push_device', { device_token: previousToken, p_enabled: enabled, p_night_quiet: quiet, p_detach: true });
+      if (error) throw error;
+      await AsyncStorage.removeItem(DETACH_KEY);
+    }
+    if (generation !== epoch) return false;
+    if (token) await AsyncStorage.setItem(TOKEN_KEY, token);
     const { error } = await supabase.rpc('configure_push_device', { device_token: currentToken, p_enabled: enabled, p_night_quiet: quiet, p_detach: false });
     if (error) throw error;
+    return true;
   });
 }
 export async function detachPushDevice() {

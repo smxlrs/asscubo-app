@@ -14,6 +14,10 @@ function load(file, mocks = {}, globals = {}) {
   return context.exports;
 }
 const catalog = load('lib/toolUsageCatalog.ts');
+const avatarOrigin = 'https://project.example.invalid';
+const avatarSource = load('lib/avatarImageSource.ts', {}, {
+  process: { env: { EXPO_PUBLIC_SUPABASE_URL: avatarOrigin, EXPO_PUBLIC_SUPABASE_ANON_KEY: 'public-key' } },
+});
 const { createToolUsageTracker } = load('lib/toolUsageTracker.ts', { './toolUsageCatalog': catalog });
 const clone = x => JSON.parse(JSON.stringify(x));
 function fixture(options = {}) {
@@ -203,6 +207,7 @@ function adminHarness(permissions, props = {}) {
     'expo-router/react-navigation': { usePreventRemove: (enabled, callback) => { prevention = { enabled, callback }; } }, 'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '../../context/AuthContext': { useAuth: () => auth }, '../../context/ThemeContext': { useTheme: () => ({ colors: {} }) },
     '../../lib/toolUsageCatalog': catalog,
+    '../../lib/avatarImageSource': avatarSource,
     '../../lib/supabase': { supabase: { rpc: (name, params) => new Promise(resolve => requests.push({ name, params, resolve })) } },
   });
   const screen = screenModule.default;
@@ -232,6 +237,16 @@ test('admin summary displays overall deduplicated totals, eight tools and daily 
   const text = h.render(); assert.match(text, /全部工具合计9 次/); assert.match(text, /去重使用人数2 人/);
   assert.match(text, /注册账号总数12/); assert.match(text, /火车0 次/); assert.match(text, /2026-11-13/);
   assert.equal(text.includes('用户明细'), false);
+});
+
+test('managed avatars use the session only for the configured private Storage endpoint', () => {
+  const managedUrl = avatarOrigin + '/storage/v1/object/authenticated/avatars/example.jpg';
+  assert.equal(avatarSource.avatarImageSource(managedUrl, 'session').headers.Authorization, 'Bearer session');
+  assert.equal(avatarSource.avatarImageSource(managedUrl), undefined);
+  for (const uri of ['data:image/jpeg;base64,abc', 'https://example.invalid/avatar.jpg']) {
+    assert.equal(avatarSource.avatarImageSource(uri, 'session').uri, uri);
+    assert.equal(avatarSource.avatarImageSource(uri, 'session').headers, undefined);
+  }
 });
 test('users-only permission fetches users without requesting summary or moderation', async () => {
   const h = adminHarness(['analytics.users']); h.render();

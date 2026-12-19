@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,7 +13,7 @@ import {
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { supabase, translateAuthError } from '../lib/supabase';
+import { createPasswordRecoveryClient, translateAuthError } from '../lib/supabase';
 import { useTheme } from '../context/ThemeContext';
 import { recordDebugEvent } from '../lib/logger';
 import { useOtpCooldown } from '../hooks/useOtpCooldown';
@@ -30,8 +30,15 @@ export default function ResetPasswordScreen() {
   const [codeSent, setCodeSent] = useState(false);
   const [recoveryReady, setRecoveryReady] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const recoveryClient = useRef<ReturnType<typeof createPasswordRecoveryClient> | null>(null);
   const otpInputRef = useRef<TextInput>(null);
   const { remaining, startCooldown } = useOtpCooldown();
+
+  useEffect(() => () => {
+    const client = recoveryClient.current;
+    recoveryClient.current = null;
+    if (client) void client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  }, []);
 
   const emailDomain = email.trim().split('@')[1]?.toLowerCase() || 'invalid';
 
@@ -45,12 +52,14 @@ export default function ResetPasswordScreen() {
     setMessage(null);
     try {
       recordDebugEvent('auth', 'Password reset code requested', { emailDomain });
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+      const client = recoveryClient.current ??= createPasswordRecoveryClient();
+      const { error } = await client.auth.resetPasswordForEmail(email.trim());
+      if (recoveryClient.current !== client) return;
       if (error) throw error;
       setCodeSent(true);
       startCooldown();
       recordDebugEvent('auth', 'Password reset code request completed', { emailDomain });
-      setMessage('验证码已发送，请输入邮件中的 6 位验证码。');
+      setMessage(t('recoveryCodeSent'));
       setTimeout(() => otpInputRef.current?.focus(), 100);
     } catch (error: any) {
       recordDebugEvent('auth', 'Password reset code request failed', { emailDomain, error: error?.message || String(error) }, 'warn');
@@ -70,11 +79,16 @@ export default function ResetPasswordScreen() {
     setMessage(null);
     try {
       recordDebugEvent('auth', 'Password reset code verification requested', { emailDomain });
-      const { error } = await supabase.auth.verifyOtp({
+      const client = recoveryClient.current ??= createPasswordRecoveryClient();
+      const { error } = await client.auth.verifyOtp({
         email: email.trim(),
         token: otp.trim(),
         type: 'recovery',
       });
+      if (recoveryClient.current !== client) {
+        if (!error) await client.auth.signOut({ scope: 'local' });
+        return;
+      }
       if (error) throw error;
       recordDebugEvent('auth', 'Password reset code verified', { emailDomain });
       setRecoveryReady(true);
@@ -100,9 +114,14 @@ export default function ResetPasswordScreen() {
     setMessage(null);
     try {
       recordDebugEvent('auth', 'Password update requested');
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      const client = recoveryClient.current;
+      if (!client) return;
+      const { error } = await client.auth.updateUser({ password: newPassword });
       if (error) throw error;
-      await supabase.auth.signOut();
+      if (recoveryClient.current !== client) return;
+      await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      recoveryClient.current = null;
+      setRecoveryReady(false);
       recordDebugEvent('auth', 'Password update completed');
       Alert.alert(t('resetPassword'), t('passwordUpdated'), [
         { text: t('goToLogin'), onPress: () => router.replace('/(auth)/login') },
@@ -116,8 +135,8 @@ export default function ResetPasswordScreen() {
   };
 
   const sendLabel = remaining > 0
-    ? `已发送 ${remaining}s`
-    : (codeSent ? '未收到？再发一次' : '发送验证码');
+    ? t('recoveryCodeCooldown').replace('{seconds}', String(remaining))
+    : (codeSent ? t('recoveryResendCode') : t('recoverySendCode'));
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -138,7 +157,7 @@ export default function ResetPasswordScreen() {
               <MaterialCommunityIcons name={recoveryReady ? 'lock-reset' : 'email-lock-outline'} size={40} color={colors.primary} />
             </View>
             <Text style={[styles.title, { color: colors.textPrimary }]}>{t('resetPassword')}</Text>
-            {!recoveryReady && <Text style={[styles.description, { color: colors.textSecondary }]}>验证邮箱中的验证码后，即可设置新的登录密码。</Text>}
+            {!recoveryReady && <Text style={[styles.description, { color: colors.textSecondary }]}>{t('recoveryCodeInstructions')}</Text>}
 
             {message && (
               <View style={[styles.notice, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
@@ -210,7 +229,7 @@ export default function ResetPasswordScreen() {
                   </Pressable>
                 ) : (
                   <Pressable style={[styles.button, { backgroundColor: colors.primary }, loading && styles.disabled]} onPress={verifyResetCode} disabled={loading}>
-                    {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>验证验证码</Text>}
+                    {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>{t('recoveryVerifyCode')}</Text>}
                   </Pressable>
                 )}
               </>

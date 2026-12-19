@@ -37,6 +37,8 @@ function screen(file, os = 'ios', verifyError = null) {
     }) },
     '../../hooks/useOtpCooldown': { useOtpCooldown: () => ({ remaining: 0, startCooldown() {}, resetCooldown() {} }) },
     '../../lib/network': { networkErrorKey: () => 'requestErrorUnknown' },
+    '../../lib/signupDomains': { getAllowedSignupDomains: async () => [{ domain: 'studio.unibo.it' }] },
+    '../../lib/avatarImageSource': { avatarImageSource: uri => uri ? { uri } : undefined },
     '../../lib/supabase': { translateAuthError: value => value, supabase: { auth: {
       verifyOtp: async args => { calls.push(['verify', args]); return { error: verifyError }; },
       updateUser: async args => { calls.push(['update', args]); return { error: null }; },
@@ -105,6 +107,22 @@ test('Android retains the native form modal', () => {
   const h = screen('settings/edit-profile.tsx', 'android');
   openPassword(h);
   assert.equal(nodes(h.render()).find(node => node.type === 'Modal').props.visible, true);
+});
+
+test('changing email sends only addresses from a supported university domain', async () => {
+  const h = screen('settings/edit-profile.tsx');
+  const editEmail = nodes(h.render()).find(node => node.type === 'View'
+    && node.props.children.some(child => child?.props?.children?.includes('member@example.com')));
+  const editButton = editEmail.props.children.find(child => child?.type === 'Pressable');
+  editButton.props.onPress();
+  const setEmail = email => nodes(h.render()).find(node => node.type === 'TextInput').props.onChangeText(email);
+  setEmail('member@example.com.it');
+  await button(h.render(), 'handleUpdateEmail').props.onPress();
+  assert.deepEqual(h.calls, []);
+  assert.match(h.alerts.at(-1)[1], /高校邮箱/);
+  setEmail('member@STUDIO.UNIBO.IT');
+  await button(h.render(), 'handleUpdateEmail').props.onPress();
+  assert.equal(h.calls[0][1].email, 'member@STUDIO.UNIBO.IT');
 });
 
 test('retry after invalid login clears password but preserves email', async () => {

@@ -166,7 +166,7 @@ test('real root layout requests only the silent cold-start checker when mounted'
   const h = harness(), effects = [];
   const render = load(extract('app/_layout.tsx', 'RootLayout'), {}, {
     React, useEffect: fn => effects.push(fn), checkStoreUpdateOnColdStart: h.api.checkStoreUpdateOnColdStart,
-    ThemeProvider: 'theme', AuthProvider: 'auth', AppContent: 'app', CustomAlertModal: 'modal',
+    ThemeProvider: 'theme', AuthProvider: 'auth', AppContent: 'app', CustomAlertModal: 'modal', LegalUpdateObserver: 'legal-observer',
   }).RootLayout;
   render(); render();
   effects.forEach(fn => fn()); await h.api.checkStoreUpdateOnColdStart();

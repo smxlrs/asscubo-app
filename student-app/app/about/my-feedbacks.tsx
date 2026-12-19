@@ -1,7 +1,8 @@
 import { getFeedbackMedia } from '../../lib/feedbackMedia';
+import { feedbackImageSource, openFeedbackAttachment } from '../../lib/feedbackAttachment';
 import { localDateInput } from '../../lib/eventTime';
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, FlatList, ActivityIndicator, Image, RefreshControl, Linking } from 'react-native';
+import { View, Text, StyleSheet, Pressable, FlatList, ActivityIndicator, Image, RefreshControl } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import { appAlert as Alert } from '../../lib/appAlert';
@@ -93,8 +94,8 @@ const STATUS_COLORS = {
 };
 
 export default function MyFeedbacksScreen() {
-  const { colors, language } = useTheme();
-  const { user, refreshUnreadFeedbackReplies } = useAuth();
+  const { colors, language, t } = useTheme();
+  const { user, session, refreshUnreadFeedbackReplies } = useAuth();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
 
   const [feedbacks, setFeedbacks] = useState<UserFeedback[]>([]);
@@ -104,7 +105,7 @@ export default function MyFeedbacksScreen() {
   const markRepliesAsRead = async (ids: string[]) => {
     try {
       for (const id of ids) {
-        const { error } = await supabase.rpc('mark_feedback_reply_viewed', { feedback_id: id });
+        const { error } = await supabase.rpc('mark_feedback_reply_viewed', { p_feedback_id: id });
         if (error) throw error;
       }
       
@@ -197,13 +198,13 @@ export default function MyFeedbacksScreen() {
             {media.map((attachment, index) => (
               <Pressable key={attachment.url + index}
                 style={[styles.mediaContainer, { borderColor: colors.border }]}
-                onPress={() => Linking.openURL(attachment.url).catch(() => Alert.alert('无法打开附件', '请稍后重试。'))}>
+                onPress={() => openFeedbackAttachment(attachment.url).catch(() => Alert.alert(t('feedbackAttachmentFailed')))}>
                 {attachment.type === 'video' ? (
                   <View style={[styles.videoPlaceholder, { backgroundColor: colors.surfaceElevated }]}>
                     <MaterialCommunityIcons name="video" size={24} color={colors.textSecondary} />
                   </View>
                 ) : (
-                  <Image source={{ uri: attachment.url }} style={styles.attachedImage} resizeMode="cover" />
+                  <Image source={feedbackImageSource(attachment.url, session?.access_token)} style={styles.attachedImage} resizeMode="cover" />
                 )}
               </Pressable>
             ))}

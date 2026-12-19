@@ -32,6 +32,7 @@ import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { syncPushDevice, retryPendingPushSync } from '../lib/pushDevice';
+import { createPushRegistrationScheduler } from '../lib/pushRegistration';
 import { isRomeQuietHours } from '../lib/romeTime';
 import { getSavedQuickActionIds, registerQuickActions } from '../lib/quickActions';
 
@@ -86,7 +87,7 @@ if (Notifications) {
   });
 }
 
-async function registerForPushNotificationsAsync() {
+async function registerForPushNotificationsAsync(devicePushToken?: import('expo-notifications').DevicePushToken) {
   if (!Notifications) {
     console.log('expo-notifications is not loaded. Skipping push registration.');
     return null;
@@ -117,7 +118,7 @@ async function registerForPushNotificationsAsync() {
       console.log('EAS project ID not found in config.');
       return null;
     }
-    const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    const token = (await Notifications.getExpoPushTokenAsync({ projectId, devicePushToken })).data;
     return token;
   } else {
     console.log('Push notifications require a physical device');
@@ -170,26 +171,43 @@ function AppContent() {
   }, [t]);
 
   useEffect(() => {
-    async function setupNotifications() {
+    if (loading) return;
+    let active = true;
+    let changedToken: import('expo-notifications').DevicePushToken | undefined;
+    const registration = createPushRegistrationScheduler(async () => {
       try {
-        const token = await registerForPushNotificationsAsync();
-        if (token) {
-          await syncPushDevice(token, user?.id ?? null);
-        }
+        const token = await registerForPushNotificationsAsync(changedToken);
+        if (!active) return true;
+        if (!token) return true;
+        return await syncPushDevice(token, user?.id ?? null);
       } catch (e) {
         console.log('Notification registration failed:', e);
+        return false;
       }
-    }
-    
-    void setupNotifications();
+    });
+
+    void registration.check();
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') void setupNotifications();
+      if (state === 'active') void registration.check();
+    });
+    const tokenSubscription = Notifications?.addPushTokenListener?.((token: import('expo-notifications').DevicePushToken) => {
+      changedToken = token;
+      void registration.check(true);
     });
     const retryTimer = setInterval(() => {
-      if (AppState.currentState === 'active') void retryPendingPushSync().catch(() => undefined);
+      if (AppState.currentState === 'active') {
+        void registration.check();
+        void retryPendingPushSync().catch(() => undefined);
+      }
     }, 30000);
-    return () => { subscription.remove(); clearInterval(retryTimer); };
-  }, [user?.id]);
+    return () => {
+      active = false;
+      registration.stop();
+      subscription.remove();
+      tokenSubscription?.remove();
+      clearInterval(retryTimer);
+    };
+  }, [user?.id, loading]);
 
   useEffect(() => {
     if (!Notifications) return;

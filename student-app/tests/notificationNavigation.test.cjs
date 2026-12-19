@@ -17,6 +17,8 @@ test('manual notifications, website articles and legacy links open their detail 
   assert.match(notificationDestination(response('3', { link: 'https://asscubo.it/a/' })), /^\/article\/web\?url=/);
   assert.equal(notificationDestination(response('4', { link: 'javascript:evil()', articleId: '../admin' })), '/(tabs)');
   assert.equal(notificationDestination(response('5', { eventId: 'event-1' })).params.eventId, 'event-1');
+  assert.equal(notificationDestination(response('6', { type: 'feedback_reply' })), '/about/my-feedbacks');
+  assert.equal(notificationDestination(response('7', { type: 'profile_violation' })), '/settings/edit-profile');
 });
 
 test('cold-start and live delivery queue until navigation is ready and only navigate once for the same response', async () => {

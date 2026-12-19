@@ -602,11 +602,12 @@ export function formatRomeDateTimeFromTimestamp(unixMs: number | null): string {
       month: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
-      hour12: false
+      hourCycle: 'h23'
     });
     const parts = formatter.formatToParts(new Date(unixMs));
     const pVal = (type: string) => parts.find(p => p.type === type)?.value || '';
-    return `${pVal('day')}/${pVal('month')} ${pVal('hour')}:${pVal('minute')}`;
+    const hour = pVal('hour');
+    return `${pVal('day')}/${pVal('month')} ${hour === '24' ? '00' : hour}:${pVal('minute')}`;
   } catch (e) {
     const date = new Date(unixMs + getRomeOffset(new Date(unixMs)));
     return `${String(date.getUTCDate()).padStart(2, '0')}/${String(

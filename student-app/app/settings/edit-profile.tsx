@@ -8,6 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../../lib/supabase';
+import { getAllowedSignupDomains } from '../../lib/signupDomains';
+import { avatarImageSource } from '../../lib/avatarImageSource';
 import { showCustomAlert } from '../../lib/customAlert';
 import { appAlert as Alert } from '../../lib/appAlert';
 
@@ -28,6 +30,7 @@ const LOCALIZED = {
     nicknameUpdateError: '更新昵称时出错',
     emptyEmail: '邮箱不能为空',
     invalidEmail: '请输入有效的邮箱地址',
+    unsupportedEmailDomain: '新邮箱必须使用受支持的高校邮箱域名。',
     sameEmail: '新邮箱不能与当前邮箱相同',
     emailChangeSubmitted: '修改已提交',
     emailChangeConfirm: '我们已向您的新旧邮箱发送了确认邮件，请通过邮件链接验证以完成邮箱修改。',
@@ -61,7 +64,7 @@ const LOCALIZED = {
     newPasswordPlaceholder: '新密码 (不少于6位)',
     confirmPasswordPlaceholder: '再次输入新密码',
     otpPlaceholder: '请输入6位验证码',
-    resend: '重新发送',
+    resend: '未收到？重新发送',
     getOtp: '获取验证码',
     tip: '提示',
     securityTip: '安全提示',
@@ -82,6 +85,7 @@ const LOCALIZED = {
     nicknameUpdateError: '更新暱稱時出錯',
     emptyEmail: '郵箱不能為空',
     invalidEmail: '請輸入有效的郵箱地址',
+    unsupportedEmailDomain: '新信箱必須使用受支援的高校信箱網域。',
     sameEmail: '新郵箱不能與當前郵箱相同',
     emailChangeSubmitted: '修改已提交',
     emailChangeConfirm: '我們已向您的新舊郵箱發送了確認郵件，請通過郵件鏈接驗證以完成郵箱修改。',
@@ -115,7 +119,7 @@ const LOCALIZED = {
     newPasswordPlaceholder: '新密碼 (不少於6位)',
     confirmPasswordPlaceholder: '再次輸入新密碼',
     otpPlaceholder: '請輸入6位驗證碼',
-    resend: '重新發送',
+    resend: '未收到？重新傳送',
     getOtp: '獲取驗證碼',
     tip: '提示',
     securityTip: '安全提示',
@@ -136,6 +140,7 @@ const LOCALIZED = {
     nicknameUpdateError: 'Error updating nickname',
     emptyEmail: 'Email cannot be empty',
     invalidEmail: 'Please enter a valid email address',
+    unsupportedEmailDomain: 'Your new email address must use a supported university domain.',
     sameEmail: 'New email cannot be the same as your current one',
     emailChangeSubmitted: 'Change Submitted',
     emailChangeConfirm: 'We have sent a confirmation email to both your old and new email addresses. Please verify through the links to complete the change.',
@@ -169,7 +174,7 @@ const LOCALIZED = {
     newPasswordPlaceholder: 'New Password (at least 6 chars)',
     confirmPasswordPlaceholder: 'Re-enter new password',
     otpPlaceholder: 'Enter 6-digit code',
-    resend: 'Resend',
+    resend: 'Didn’t receive it? Resend',
     getOtp: 'Get Code',
     tip: 'Notice',
     securityTip: 'Security Notice',
@@ -190,6 +195,7 @@ const LOCALIZED = {
     nicknameUpdateError: 'Errore durante l\'aggiornamento del nickname',
     emptyEmail: 'L\'email non può essere vuota',
     invalidEmail: 'Inserisci un indirizzo email valido',
+    unsupportedEmailDomain: 'Il nuovo indirizzo email deve appartenere a un dominio universitario supportato.',
     sameEmail: 'La nuova email non può essere uguale a quella attuale',
     emailChangeSubmitted: 'Richiesta Inviata',
     emailChangeConfirm: 'Abbiamo inviato un\'email di conferma ai tuoi vecchi e nuovi indirizzi email. Clicca sui link per applicare le modifiche.',
@@ -223,7 +229,7 @@ const LOCALIZED = {
     newPasswordPlaceholder: 'Nuova password (almeno 6 caratteri)',
     confirmPasswordPlaceholder: 'Reinserisci la nuova password',
     otpPlaceholder: 'Inserisci codice a 6 cifre',
-    resend: 'Reinvia',
+    resend: 'Non hai ricevuto il codice? Reinvia',
     getOtp: 'Ottieni Codice',
     tip: 'Avviso',
     securityTip: 'Avviso di Sicurezza',
@@ -259,7 +265,7 @@ function ProfileEditorModal({ visible, onRequestClose, children }: {
 }
 
 export default function EditProfileScreen() {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, session, refreshProfile } = useAuth();
   const { colors, language, t } = useTheme();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
 
@@ -299,19 +305,14 @@ export default function EditProfileScreen() {
       });
 
       if (!result.canceled && result.assets && result.assets[0].base64) {
-        const base64Data = `data:image/jpeg;base64,${result.assets[0].base64}`;
         setSaving(true);
         try {
-          const { error } = await supabase
-            .from('profiles')
-            .update({
-              avatar_url: base64Data,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', user?.id);
-          if (error) throw error;
+          const { data, error } = await supabase.functions.invoke<{ avatarUrl: string }>('profile-avatar', {
+            body: { jpeg: result.assets[0].base64 },
+          });
+          if (error || !data?.avatarUrl) throw error ?? new Error('Missing avatar URL');
           
-          setAvatarUrl(base64Data);
+          setAvatarUrl(data.avatarUrl);
           Alert.alert(localized.changeSuccess, localized.avatarUpdated);
           await refreshProfile();
         } catch (err: any) {
@@ -368,6 +369,12 @@ export default function EditProfileScreen() {
     
     setSaving(true);
     try {
+      const domain = cleanedEmail.split('@')[1].toLowerCase();
+      const allowedDomains = await getAllowedSignupDomains();
+      if (!allowedDomains.some(item => item.domain === domain)) {
+        Alert.alert(localized.tip, localized.unsupportedEmailDomain);
+        return;
+      }
       const { error } = await supabase.auth.updateUser(
         { email: cleanedEmail },
         { emailRedirectTo: 'https://asscubo.it/verified.html' }
@@ -518,7 +525,7 @@ export default function EditProfileScreen() {
           <Pressable onPress={pickImage} style={styles.avatarWrapper} disabled={saving}>
             <View style={[styles.avatarContainer, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
               {avatarUrl ? (
-                <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+                <Image source={avatarImageSource(avatarUrl, session?.access_token)} style={styles.avatarImage} />
               ) : (
                 <MaterialCommunityIcons name="account" size={60} color={colors.textSecondary} />
               )}
@@ -767,7 +774,7 @@ export default function EditProfileScreen() {
                       }}>
                         {countdown > 0
                           ? `${countdown}s`
-                          : (modalOtp ? `未收到？${localized.resend}` : localized.getOtp)}
+                          : (modalOtp ? localized.resend : localized.getOtp)}
                       </Text>
                     )}
                   </Pressable>

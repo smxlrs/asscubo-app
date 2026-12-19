@@ -6,6 +6,8 @@ type NotificationResponse = {
 export function notificationDestination(response: NotificationResponse) {
   const content = response.notification?.request?.content;
   const data = content?.data || {};
+  if (data.type === 'feedback_reply') return '/about/my-feedbacks';
+  if (data.type === 'profile_violation') return '/settings/edit-profile';
   const id = (value: unknown) => typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value) ? value : null;
   if (id(data.notificationId)) return `/article/${data.notificationId}`;
   if (id(data.eventId)) return { pathname: '/tools/events', params: { eventId: data.eventId as string, detail: '1' } };

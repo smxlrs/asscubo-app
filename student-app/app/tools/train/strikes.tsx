@@ -105,6 +105,7 @@ export default function TransportStrikesScreen() {
     setStrikes(result.strikes);
     setAvailable(result.available);
     setLoading(false);
+    return result;
   }, []);
 
   useEffect(() => {
@@ -126,8 +127,8 @@ export default function TransportStrikesScreen() {
   }, [refreshSuccessOpacity]);
 
   const handleRefresh = useCallback(async () => {
-    await loadStrikes(1000);
-    showSuccessFeedback();
+    const result = await loadStrikes(1000);
+    if (result.available) showSuccessFeedback();
   }, [loadStrikes, showSuccessFeedback]);
 
   const regionOptions = useMemo(() => [...new Set(strikes

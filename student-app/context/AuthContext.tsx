@@ -7,6 +7,7 @@ import * as Linking from 'expo-linking';
 import { AppState } from 'react-native';
 import { AdminPermission, ALL_ADMIN_PERMISSIONS } from '../lib/adminPermissions';
 import { detachPushDevice, finishPushLogout } from '../lib/pushDevice';
+import { clearPendingSignup, readPendingSignup } from '../lib/pendingSignup';
 
 const AUTH_TIMEOUT_MS = NETWORK_TIMEOUT_MS;
 const PROFILE_MAX_ATTEMPTS = 3;
@@ -74,6 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    void readPendingSignup().catch(() => undefined);
     setLoading(true);
     setNetworkError(false);
 
@@ -105,7 +107,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     init();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && session)) {
+        void clearPendingSignup();
+      }
       profileRequest.current += 1;
       if (currentUserId.current !== (session?.user.id ?? null)) {
         setProfile(null);

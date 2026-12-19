@@ -2,12 +2,11 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, Pressable, View, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
-import { legalPageUrl } from '../../lib/legalPageUrl';
+import { legalPageRoute, legalPageUrl } from '../../lib/legalPageUrl';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 const PRIVACY_URL = 'https://asscubo.it/privacy.html';
-const DELETE_ACCOUNT_URL = 'https://asscubo.it/delete-account';
 
 export default function PrivacyScreen() {
   const { colors, language, t } = useTheme();
@@ -43,12 +42,11 @@ export default function PrivacyScreen() {
           source={{ uri: url }}
           style={styles.webview}
           cacheEnabled={false}
-          onShouldStartLoadWithRequest={(request) => {
-            if (request.url.startsWith(DELETE_ACCOUNT_URL)) {
-              router.push('/about/delete-account');
-              return false;
-            }
-            return true;
+          onShouldStartLoadWithRequest={({ url: requestedUrl }) => {
+            const route = legalPageRoute(requestedUrl);
+            if (!route || route === '/about/privacy') return true;
+            router.push(route);
+            return false;
           }}
           onLoadStart={() => { setLoading(true); setError(false); }}
           onLoadEnd={() => setLoading(false)}

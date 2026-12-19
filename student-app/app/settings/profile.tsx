@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Image, Modal, TextInput } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
+import { avatarImageSource } from '../../lib/avatarImageSource';
 import { useTheme } from '../../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -23,16 +24,16 @@ const LOCALIZED = {
     confirmLogoutTitle: '确认退出',
     confirmLogoutMsg: '您确定要退出登录吗？',
     confirmDeleteTitle: '⚠️ 危险操作',
-    confirmDeleteMsg: '您确定要注销并删除您的账户吗？此操作将永久抹除您的个人资料和全部关联数据，且无法撤销！',
+    confirmDeleteMsg: '注销后，您的账号和相关个人资料将被删除，且无法恢复。有关数据删除和保留的范围，请参阅{link}。',
+    deleteNotice: '《注销说明》',
     deleteVerifyTitle: '安全验证',
     deleteVerifyMsg: '为了您的账户安全，我们需要向您的邮箱发送一个安全验证码以确认身份。',
     sendOtp: '发送验证码',
-    sendOtpError: '发送失败',
     sendOtpErrorMsg: '无法发送验证码，请稍后再试。',
     enterOtpTitle: '请输入完整的 6 位验证码。',
     otpCodeError: '验证码无效或已过期。连续失败 5 次后，请等待 15 分钟再试。',
     deleteSuccess: '注销成功',
-    deleteSuccessMsg: '您的账户及数据已被永久删除。',
+    deleteSuccessMsg: '您的账号已删除。',
     deleteFail: '验证失败',
     deleteFailMsg: '无法完成账户删除，请联系管理员或重试。',
     modalTitle: '安全身份验证',
@@ -54,16 +55,16 @@ const LOCALIZED = {
     confirmLogoutTitle: '確認退出',
     confirmLogoutMsg: '您確定要退出登錄嗎？',
     confirmDeleteTitle: '⚠️ 危險操作',
-    confirmDeleteMsg: '您確定要注銷並刪除您的帳戶嗎？此操作將永久抹除您的個人資料和全部關聯數據，且無法撤銷！',
+    confirmDeleteMsg: '註銷後，您的帳號和相關個人資料將被刪除，且無法恢復。有關資料刪除和保留的範圍，請參閱{link}。',
+    deleteNotice: '《註銷說明》',
     deleteVerifyTitle: '安全驗證',
     deleteVerifyMsg: '為了您的帳戶安全，我們需要向您的郵箱發送一個安全驗證碼以確認身份。',
     sendOtp: '發送驗證碼',
-    sendOtpError: '發送失敗',
     sendOtpErrorMsg: '無法發送驗證碼，請稍後再試。',
     enterOtpTitle: '請輸入完整的 6 位驗證碼。',
     otpCodeError: '驗證碼無效或已過期。連續失敗 5 次後，請等待 15 分鐘再試。',
     deleteSuccess: '注銷成功',
-    deleteSuccessMsg: '您的帳戶及數據已被永久刪除。',
+    deleteSuccessMsg: '您的帳號已刪除。',
     deleteFail: '驗證失敗',
     deleteFailMsg: '無法完成帳戶刪除，請聯繫管理員或重試。',
     modalTitle: '安全身份驗證',
@@ -85,16 +86,16 @@ const LOCALIZED = {
     confirmLogoutTitle: 'Confirm Logout',
     confirmLogoutMsg: 'Are you sure you want to log out?',
     confirmDeleteTitle: '⚠️ Dangerous Action',
-    confirmDeleteMsg: 'Are you sure you want to delete your account? This action will permanently erase your profile and all associated data, and cannot be undone!',
+    confirmDeleteMsg: 'Your account and related profile information will be deleted and cannot be restored. For details on what is deleted or retained, see the {link}.',
+    deleteNotice: 'Account Deletion Notice',
     deleteVerifyTitle: 'Security Verification',
     deleteVerifyMsg: 'For your account security, we need to send a verification code to your email to confirm your identity.',
     sendOtp: 'Send Verification Code',
-    sendOtpError: 'Failed to Send',
     sendOtpErrorMsg: 'Unable to send verification code, please try again later.',
     enterOtpTitle: 'Please enter a complete 6-digit verification code.',
     otpCodeError: 'The code is invalid or expired. After 5 failed attempts, wait 15 minutes before trying again.',
     deleteSuccess: 'Account Deleted',
-    deleteSuccessMsg: 'Your account and data have been permanently deleted.',
+    deleteSuccessMsg: 'Your account has been deleted.',
     deleteFail: 'Verification Failed',
     deleteFailMsg: 'Unable to complete account deletion, please contact support or try again.',
     modalTitle: 'Security Reauthentication',
@@ -116,16 +117,16 @@ const LOCALIZED = {
     confirmLogoutTitle: 'Conferma Uscita',
     confirmLogoutMsg: 'Sei sicuro di voler uscire?',
     confirmDeleteTitle: '⚠️ Azione Pericolosa',
-    confirmDeleteMsg: 'Sei sicuro di voler eliminare il tuo account? Questa azione cancellerà permanentemente il tuo profilo e tutti i dati associati, e non può essere annullata!',
+    confirmDeleteMsg: 'Il tuo account e i relativi dati del profilo saranno eliminati e non potranno essere ripristinati. Per informazioni sui dati eliminati o conservati, consulta le {link}.',
+    deleteNotice: 'istruzioni per l’eliminazione dell’account',
     deleteVerifyTitle: 'Verifica di Sicurezza',
     deleteVerifyMsg: 'Per la sicurezza del tuo account, dobbiamo inviare un codice di verifica alla tua email per confermare la tua identità.',
     sendOtp: 'Invia Codice di Verifica',
-    sendOtpError: 'Invio Fallito',
     sendOtpErrorMsg: 'Impossibile inviare il codice di verifica, riprova più tardi.',
     enterOtpTitle: 'Inserisci un codice di verifica a 6 cifre completo.',
     otpCodeError: 'Codice non valido o scaduto. Dopo 5 tentativi falliti, attendi 15 minuti prima di riprovare.',
     deleteSuccess: 'Account Eliminato',
-    deleteSuccessMsg: 'Il tuo account e i tuoi dati sono stati eliminati permanentemente.',
+    deleteSuccessMsg: 'Il tuo account è stato eliminato.',
     deleteFail: 'Verifica Fallita',
     deleteFailMsg: 'Impossibile completare l\'eliminazione dell\'account, contatta l\'assistenza o riprova.',
     modalTitle: 'Verifica di Sicurezza',
@@ -137,12 +138,13 @@ const LOCALIZED = {
 };
 
 export default function ProfileScreen() {
-  const { user, profile, signOut, refreshProfile } = useAuth();
+  const { user, profile, session, signOut, refreshProfile } = useAuth();
   const { colors, t, language } = useTheme();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
 
   const [deleting, setDeleting] = React.useState(false);
-  const [isOtpModalVisible, setIsOtpModalVisible] = React.useState(false);
+  const [deleteStep, setDeleteStep] = React.useState<'confirm' | 'send' | 'verify' | null>(null);
+  const [noticePrefix, noticeSuffix] = localized.confirmDeleteMsg.split('{link}');
   const [otpToken, setOtpToken] = React.useState('');
   const [otpError, setOtpError] = React.useState<string | null>(null);
   const [verifying, setVerifying] = React.useState(false);
@@ -171,43 +173,26 @@ export default function ProfileScreen() {
     ], { messageAlign: 'left', buttonPresentation: 'text', textButtonAlignment: 'end' });
   };
 
-  const handleDeleteAccount = async () => {
-    showCustomAlert(localized.confirmDeleteTitle.replace(/^⚠️\s*/, ''), localized.confirmDeleteMsg, [
-      { text: t('cancel') || '取消', style: 'cancel' },
-      {
-        text: t('confirm') || '确定',
-        style: 'destructive',
-        onPress: () => {
-          showCustomAlert(localized.deleteVerifyTitle, localized.deleteVerifyMsg, [
-            { text: t('cancel') || '取消', style: 'cancel' },
-            {
-              text: localized.sendOtp,
-              onPress: async () => {
-                setDeleting(true);
-                try {
-                  const { error } = await supabase.auth.reauthenticate();
-                  if (error) throw error;
-                  
-                  setOtpToken('');
-                  setOtpError(null);
-                  setIsOtpModalVisible(true);
-                } catch (err: any) {
-                  console.error('Reauthenticate error:', err);
-                  showCustomAlert(
-                    localized.sendOtpError,
-                    err.message || localized.sendOtpErrorMsg,
-                    [{ text: t('confirm') || '确定' }],
-                    { messageAlign: 'left', buttonPresentation: 'text' }
-                  );
-                } finally {
-                  setDeleting(false);
-                }
-              }
-            }
-          ], { messageAlign: 'left', buttonPresentation: 'text', textButtonAlignment: 'end' });
-        }
-      }
-    ], { icon: 'warning', messageAlign: 'left', buttonPresentation: 'text', textButtonAlignment: 'end' });
+  const handleDeleteAccount = () => {
+    setOtpError(null);
+    setDeleteStep('confirm');
+  };
+
+  const handleSendDeletionCode = async () => {
+    setDeleting(true);
+    setOtpError(null);
+    try {
+      const { error } = await supabase.auth.reauthenticate();
+      if (error) throw error;
+
+      setOtpToken('');
+      setDeleteStep('verify');
+    } catch (error) {
+      console.error('Reauthenticate error:', error);
+      setOtpError(localized.sendOtpErrorMsg);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleVerifyOtp = async () => {
@@ -222,7 +207,7 @@ export default function ProfileScreen() {
       if (deleteError) throw deleteError;
       if (deleted !== true) throw new Error(localized.otpCodeError);
       
-      setIsOtpModalVisible(false);
+      setDeleteStep(null);
       await signOut();
       showCustomAlert(
         localized.deleteSuccess,
@@ -264,7 +249,7 @@ export default function ProfileScreen() {
           <View style={styles.avatarWrapper}>
             <View style={[styles.avatarContainer, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
               {profile?.avatar_url ? (
-                <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+                <Image source={avatarImageSource(profile.avatar_url, session?.access_token)} style={styles.avatarImage} />
               ) : (
                 <MaterialCommunityIcons name="account" size={60} color={colors.textSecondary} />
               )}
@@ -344,23 +329,41 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
 
-      {/* Safety Reauthentication Verification Modal */}
+      {/* Account deletion confirmation and email verification */}
       <Modal
-        visible={isOtpModalVisible}
+        visible={deleteStep !== null}
         transparent={true}
         animationType="fade"
         onRequestClose={() => {
-          if (!verifying) setIsOtpModalVisible(false);
+          if (!deleting && !verifying) setDeleteStep(null);
         }}
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>{localized.modalTitle}</Text>
+            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
+              {deleteStep === 'confirm' ? localized.confirmDeleteTitle.replace(/^⚠️\s*/, '') :
+                deleteStep === 'send' ? localized.deleteVerifyTitle : localized.modalTitle}
+            </Text>
             <Text style={[styles.modalSub, { color: colors.textSecondary }]}>
-              {localized.modalSub.replace('{email}', user?.email || '')}
+              {deleteStep === 'confirm' ? (
+                <>
+                  {noticePrefix}
+                  <Text
+                    accessibilityRole="link"
+                    style={[styles.noticeLink, { color: colors.primaryLight }]}
+                    onPress={() => {
+                      setDeleteStep(null);
+                      router.push('/about/delete-account');
+                    }}
+                  >
+                    {localized.deleteNotice}
+                  </Text>
+                  {noticeSuffix}
+                </>
+              ) : deleteStep === 'send' ? localized.deleteVerifyMsg : localized.modalSub.replace('{email}', user?.email || '')}
             </Text>
             
-            <TextInput
+            {deleteStep === 'verify' ? <TextInput
               style={[
                 styles.otpInput,
                 otpError && styles.otpInputWithError,
@@ -381,27 +384,30 @@ export default function ProfileScreen() {
               }}
               autoFocus={true}
               editable={!verifying}
-            />
+            /> : null}
             {otpError ? <Text style={[styles.otpErrorText, { color: colors.error }]}>{otpError}</Text> : null}
 
             <View style={styles.modalButtons}>
               <Pressable
                 style={styles.modalButton}
-                onPress={() => setIsOtpModalVisible(false)}
-                disabled={verifying}
+                onPress={() => setDeleteStep(null)}
+                disabled={deleting || verifying}
               >
                 <Text style={[styles.modalButtonText, { color: colors.textSecondary }]}>{t('cancel') || '取消'}</Text>
               </Pressable>
               
               <Pressable
                 style={styles.modalButton}
-                onPress={handleVerifyOtp}
-                disabled={verifying}
+                onPress={deleteStep === 'confirm' ? () => setDeleteStep('send') :
+                  deleteStep === 'send' ? handleSendDeletionCode : handleVerifyOtp}
+                disabled={deleting || verifying}
               >
-                {verifying ? (
+                {deleting || verifying ? (
                   <ActivityIndicator color={colors.error} size="small" />
                 ) : (
-                  <Text style={[styles.modalButtonText, { color: colors.error }]}>{localized.confirmDeleteBtn}</Text>
+                  <Text style={[styles.modalButtonText, { color: colors.error }]}>
+                    {deleteStep === 'confirm' ? t('confirm') : deleteStep === 'send' ? localized.sendOtp : localized.confirmDeleteBtn}
+                  </Text>
                 )}
               </Pressable>
             </View>
@@ -541,6 +547,7 @@ const styles = StyleSheet.create({
     textAlign: 'left',
     marginBottom: 18,
   },
+  noticeLink: { fontWeight: '700', textDecorationLine: 'underline' },
   otpInput: {
     width: '100%',
     height: 52,

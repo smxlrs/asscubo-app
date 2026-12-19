@@ -3,6 +3,7 @@ import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Image, Animated, type StyleProp, type ViewStyle } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
+import { avatarImageSource } from '../../lib/avatarImageSource';
 import { useTheme } from '../../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -132,7 +133,7 @@ export default function ProfileScreen() {
               <View style={styles.userInfo}>
                 <View style={[styles.avatarContainer, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
                   {profile?.avatar_url ? (
-                    <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+                    <Image source={avatarImageSource(profile.avatar_url, userObj.session?.access_token)} style={styles.avatarImage} />
                   ) : (
                     <ProfileBootstrapIcon name="person" filled size={32} color={colors.textSecondary} />
                   )}

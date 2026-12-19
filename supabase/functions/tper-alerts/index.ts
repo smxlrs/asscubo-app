@@ -4,6 +4,7 @@ import { getSupabaseAdminKey, isInternalSupabaseRequest } from "../_shared/supab
 
 const TPER_RSS_URL = "https://www.tper.it/taxonomy/term/33/all/rss.xml";
 const TPER_TELEGRAM_URL = "https://t.me/s/TperInfoViabilita";
+const SOURCE_TIMEOUT_MS = 10_000;
 const MIN_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 const FALLBACK_RETENTION_DAYS = 14;
 
@@ -36,7 +37,11 @@ function decodeHtml(value: string): string {
     .replace(/&#39;/gi, "'")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
-    .replace(/&#(\d+);/g, (_, value) => String.fromCharCode(Number(value)))
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (entity, value: string) => {
+      const codePoint = /^x/i.test(value) ? Number.parseInt(value.slice(1), 16) : Number(value);
+      if (codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)) return entity;
+      return String.fromCodePoint(codePoint);
+    })
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -199,10 +204,15 @@ serve(async (request) => {
 
   try {
     const headers = { "User-Agent": "ASSCUBO-Boxue/1.0 (+https://asscubo.it)" };
-    const telegramResponse = await fetch(TPER_TELEGRAM_URL, { headers });
-    let parsedAlerts = telegramResponse.ok ? parseTelegramChannel(await telegramResponse.text()) : [];
+    let parsedAlerts: ParsedAlert[] = [];
+    try {
+      const telegramResponse = await fetch(TPER_TELEGRAM_URL, { headers, signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
+      if (telegramResponse.ok) parsedAlerts = parseTelegramChannel(await telegramResponse.text());
+    } catch (error) {
+      console.warn("TPER Telegram source failed; trying RSS.", error);
+    }
     if (parsedAlerts.length === 0) {
-      const rssResponse = await fetch(TPER_RSS_URL, { headers });
+      const rssResponse = await fetch(TPER_RSS_URL, { headers, signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
       if (!rssResponse.ok) throw new Error(`TPER Telegram and RSS sources are unavailable (RSS HTTP ${rssResponse.status})`);
       parsedAlerts = parseRss(await rssResponse.text());
     }

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Linking, Image, Animated, NativeModules, Platform, Modal, ActivityIndicator } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
@@ -127,6 +127,11 @@ export default function AboutIndexScreen() {
   const toastOpacity = useRef(new Animated.Value(0)).current;
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  useEffect(() => () => {
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    toastOpacity.stopAnimation();
+  }, [toastOpacity]);
+
   // Load debug mode state dynamically when screen is focused
   useFocusEffect(
     useCallback(() => {
@@ -156,8 +161,8 @@ export default function AboutIndexScreen() {
         toValue: 0,
         duration: 250,
         useNativeDriver: true,
-      }).start(() => {
-        setToastText(null);
+      }).start(({ finished }) => {
+        if (finished) setToastText(null);
       });
     }, 1500);
   };

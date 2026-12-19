@@ -5,51 +5,10 @@ import { useTheme } from '../../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { appAlert as Alert } from '../../lib/appAlert';
-import * as FileSystem from 'expo-file-system/legacy';
+import { File, UploadType } from 'expo-file-system';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-
-// Helper to decode base64 string to ArrayBuffer for Supabase Storage uploads
-const decodeBase64 = (base64: string): ArrayBuffer => {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const lookup = new Uint8Array(256);
-  for (let i = 0; i < chars.length; i++) {
-    lookup[chars.charCodeAt(i)] = i;
-  }
-
-  let bufferLength = base64.length * 0.75,
-    len = base64.length,
-    i,
-    p = 0,
-    encoded1,
-    encoded2,
-    encoded3,
-    encoded4;
-
-  if (base64[base64.length - 1] === '=') {
-    bufferLength--;
-    if (base64[base64.length - 2] === '=') {
-      bufferLength--;
-    }
-  }
-
-  const arraybuffer = new ArrayBuffer(bufferLength),
-    bytes = new Uint8Array(arraybuffer);
-
-  for (i = 0; i < len; i += 4) {
-    encoded1 = lookup[base64.charCodeAt(i)];
-    encoded2 = lookup[base64.charCodeAt(i + 1)];
-    encoded3 = lookup[base64.charCodeAt(i + 2)];
-    encoded4 = lookup[base64.charCodeAt(i + 3)];
-
-    bytes[p++] = (encoded1 << 2) | (encoded2 >> 4);
-    bytes[p++] = ((encoded2 & 15) << 4) | (encoded3 >> 2);
-    bytes[p++] = ((encoded3 & 3) << 6) | (encoded4 & 63);
-  }
-
-  return arraybuffer;
-};
 
 export default function FeedbackScreen() {
   const { colors, t, language } = useTheme();
@@ -190,7 +149,7 @@ export default function FeedbackScreen() {
     }
 
     if (mediaAssets.length > 4 || mediaAssets.some((asset) => (asset.fileSize || 0) > 20 * 1024 * 1024)) {
-      Alert.alert(t('feedback'), language === 'en' ? 'Please select up to 4 files, each no larger than 20 MB.' : '最多选择 4 个文件，且每个文件不得超过 20 MB。');
+      Alert.alert(t('feedback'), t('feedbackAttachmentLimit'));
       return;
     }
 
@@ -200,33 +159,37 @@ export default function FeedbackScreen() {
 
       // Upload each attachment in sequence so several videos do not compete for memory.
       for (const mediaAsset of mediaAssets) {
-        const base64 = await FileSystem.readAsStringAsync(mediaAsset.uri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-
+        const file = new File(mediaAsset.uri);
         const mediaType = mediaAsset.type === 'video' ? 'video' : 'image';
-        const fileExt = mediaAsset.fileName?.split('.').pop()?.toLowerCase()
-          || mediaAsset.uri.split('?')[0].split('.').pop()?.toLowerCase()
-          || (mediaType === 'video' ? 'mp4' : 'jpg');
-        const fileName = `feedback-${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
-        const filePath = `${fileName}`;
-
-        const arrayBuffer = decodeBase64(base64);
-
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from('covers')
-          .upload(filePath, arrayBuffer, {
-            contentType: mediaAsset.mimeType || (mediaType === 'video' ? 'video/mp4' : `image/${fileExt === 'png' ? 'png' : 'jpeg'}`),
+        const ext = (mediaAsset.fileName || mediaAsset.uri.split('?')[0]).split('.').pop()?.toLowerCase();
+        const types: Record<string, string> = {
+          jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+          gif: 'image/gif', heic: 'image/heic', heif: 'image/heif', bmp: 'image/bmp',
+          tif: 'image/tiff', tiff: 'image/tiff', mp4: 'video/mp4', mov: 'video/quicktime',
+          webm: 'video/webm', m4v: 'video/x-m4v', avi: 'video/x-msvideo', '3gp': 'video/3gpp',
+        };
+        const normalizedMimeType = mediaAsset.mimeType?.toLowerCase().split(';')[0].trim();
+        const contentType = normalizedMimeType === 'image/jpg'
+          ? 'image/jpeg'
+          : normalizedMimeType || types[ext || ''] || (mediaType === 'video' ? 'video/mp4' : 'image/jpeg');
+        if (file.size <= 0 || file.size > 20 * 1024 * 1024) throw new Error(t('feedbackAttachmentSize'));
+        const { data, error } = await supabase.functions.invoke<{ signedUrl: string; url: string }>('feedback-attachment', {
+          body: { contentType, size: file.size },
+        });
+        if (error || !data) throw error ?? new Error(t('feedbackAttachmentFailed'));
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 120_000);
+        try {
+          const result = await file.upload(data.signedUrl, {
+            httpMethod: 'PUT', uploadType: UploadType.BINARY_CONTENT,
+            headers: { 'Content-Type': contentType, 'Cache-Control': 'max-age=0', apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '' },
+            sessionType: 'foreground', signal: controller.signal,
           });
-
-        if (uploadError) throw uploadError;
-
-        // Get public URL
-        const { data: { publicUrl } } = supabase.storage
-          .from('covers')
-          .getPublicUrl(filePath);
-
-        uploadedMedia.push({ url: publicUrl, type: mediaType });
+          if (result.status < 200 || result.status >= 300) throw new Error(t('feedbackAttachmentFailed'));
+        } finally {
+          clearTimeout(timeout);
+        }
+        uploadedMedia.push({ url: data.url, type: mediaType });
       }
 
       // 2. Insert feedback data to feedbacks table

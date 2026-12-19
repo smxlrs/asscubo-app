@@ -3,3 +3,9 @@ verify_jwt = false
 
 [functions.event-registration-start-notifications]
 verify_jwt = false
+
+[functions.profile-avatar]
+verify_jwt = false
+
+[functions.feedback-attachment]
+verify_jwt = false

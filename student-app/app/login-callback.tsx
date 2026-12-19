@@ -7,8 +7,7 @@ import { supabase } from '../lib/supabase';
 import { useTheme } from '../context/ThemeContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
+import { clearPendingSignup, readPendingSignup } from '../lib/pendingSignup';
 
 export default function LoginCallback() {
   const { colors, isDark, t } = useTheme();
@@ -36,7 +35,7 @@ export default function LoginCallback() {
     let verificationFinished = false;
 
     async function triggerSuccess() {
-      if (active) {
+      if (active && !verificationFinished) {
         verificationFinished = true;
         setVerificationSuccess(true);
         setStatusMessage(t('verificationSuccessMsg'));
@@ -46,17 +45,12 @@ export default function LoginCallback() {
         if (pollInterval) {
           clearInterval(pollInterval);
         }
-        try {
-          await SecureStore.deleteItemAsync('temp_signup_email');
-          await SecureStore.deleteItemAsync('temp_signup_password');
-        } catch (e) {
-          console.warn('Failed to clear temp signup credentials:', e);
-        }
+        await clearPendingSignup();
       }
     }
 
     function triggerFailure(msg: string) {
-      if (active) {
+      if (active && !verificationFinished) {
         verificationFinished = true;
         setErrorMessage(msg);
         setErrorOccurred(true);
@@ -79,8 +73,9 @@ export default function LoginCallback() {
         console.error('Failed to get initial URL:', e);
       }
 
+      if (!active || verificationFinished) return;
       subscription = Linking.addEventListener('url', async ({ url }) => {
-        if (active) {
+        if (active && !verificationFinished) {
           await processUrl(url);
         }
       });
@@ -91,34 +86,33 @@ export default function LoginCallback() {
 
     async function startBackgroundVerificationCheck() {
       try {
-        const email = await SecureStore.getItemAsync('temp_signup_email');
-        const password = await SecureStore.getItemAsync('temp_signup_password');
-        
-        if (!email || !password) {
-          console.log('No temporary signup credentials found for background polling.');
-          return;
-        }
-
-        console.log('Starting background verification check.');
+        let checking = false;
         
         const checkVerification = async () => {
           if (!active || verificationFinished) {
             if (pollInterval) clearInterval(pollInterval);
             return;
           }
+          if (checking) return;
+          checking = true;
           
           try {
+            const pending = await readPendingSignup();
+            if (!pending || !active || verificationFinished) {
+              if (pollInterval) clearInterval(pollInterval);
+              return false;
+            }
             console.log('Polling sign-in in background...');
             const { data, error } = await supabase.auth.signInWithPassword({
-              email: email.trim(),
-              password: password,
+              email: pending.email,
+              password: pending.password,
             });
             
             if (!error && data?.session) {
               console.log('Background verification check succeeded! Logged in.');
               if (pollInterval) clearInterval(pollInterval);
               
-              if (active) {
+              if (active && !verificationFinished) {
                 setHasActiveSession(true);
                 await triggerSuccess();
               }
@@ -127,13 +121,15 @@ export default function LoginCallback() {
             }
           } catch (err) {
             console.error('Error during background verification poll:', err);
+          } finally {
+            checking = false;
           }
         };
 
         // A confirmation link can return before the app receives its deep-link
         // payload, so check immediately rather than losing the first two seconds.
-        await checkVerification();
-        if (!verificationFinished) pollInterval = setInterval(checkVerification, 2000);
+        const keepPolling = await checkVerification();
+        if (keepPolling !== false && active && !verificationFinished) pollInterval = setInterval(checkVerification, 2000);
       } catch (err) {
         console.error('Error setting up background verification check:', err);
       }
@@ -256,7 +252,7 @@ export default function LoginCallback() {
         console.error('Auth callback error:', e);
         const friendlyMsg = e.message?.includes('expired') || e.message?.includes('invalid')
           ? t('linkConsumedOrExpired')
-          : (e.message || '账户验证过程中出错');
+          : (e.message || t('verificationFailed'));
         triggerFailure(friendlyMsg);
       }
     }
@@ -265,7 +261,7 @@ export default function LoginCallback() {
 
     // Safety timeout in case callback processing stalls (e.g. network issue)
     safetyTimer = setTimeout(() => {
-      if (active && !verificationSuccess && !errorOccurred) {
+      if (active && !verificationFinished) {
         triggerFailure(t('verificationTimeout'));
       }
     }, NETWORK_TIMEOUT_MS);

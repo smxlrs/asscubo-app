@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { avatarImageSource } from '../../lib/avatarImageSource';
 import { useTheme } from '../../context/ThemeContext';
 import { COLORS, FONTS, SIZES, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { MaterialCommunityIcons, MaterialIcons, Ionicons } from '@expo/vector-icons';
@@ -418,7 +419,7 @@ const CITIES = [
 ];
 
 export default function HomeScreen() {
-  const { user, profile } = useAuth();
+  const { user, profile, session } = useAuth();
   const { colors, isDark, tabBarStyle, tabOpacities, tabGestureActive, t, language } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -884,7 +885,7 @@ export default function HomeScreen() {
               >
                 <View style={[styles.avatar, { backgroundColor: avatarBg, borderColor: avatarBorderColor }]}>
                   {user && profile?.avatar_url ? (
-                    <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+                    <Image source={avatarImageSource(profile.avatar_url, session?.access_token)} style={styles.avatarImage} />
                   ) : (
                     <MaterialCommunityIcons 
                       name={user ? "account" : "account-outline"} 

@@ -19,9 +19,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase, translateAuthError } from '../../lib/supabase';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Linking from 'expo-linking';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
+import { savePendingSignup } from '../../lib/pendingSignup';
 import { useOtpCooldown } from '../../hooks/useOtpCooldown';
 import { appAlert as Alert } from '../../lib/appAlert';
 import { getAllowedSignupDomains } from '../../lib/signupDomains';
@@ -71,9 +69,10 @@ export default function RegisterScreen() {
   const insets = useSafeAreaInsets();
   const emailInputRef = useRef<TextInput>(null);
   const reopenDomainAlertRef = useRef(false);
-  const showDomainAlert = () => Alert.alert(t('tip'), '请使用您的大学邮箱！', [
-    { text: '重新输入', style: 'cancel', onPress: () => { setEmail(''); setTimeout(() => emailInputRef.current?.focus(), 80); } },
-  ], { messageAlign: 'left', buttonPresentation: 'text', messageLink: { text: '查看支持的邮箱域名', onPress: () => { reopenDomainAlertRef.current = true; router.push('/about/supported-email-domains'); } } });
+  const submitting = useRef(false);
+  const showDomainAlert = () => Alert.alert(t('tip'), t('registrationUniversityEmail'), [
+    { text: t('registrationReenterEmail'), style: 'cancel', onPress: () => { setEmail(''); setTimeout(() => emailInputRef.current?.focus(), 80); } },
+  ], { messageAlign: 'left', buttonPresentation: 'text', messageLink: { text: t('registrationViewDomains'), onPress: () => { reopenDomainAlertRef.current = true; router.push('/about/supported-email-domains'); } } });
   useFocusEffect(React.useCallback(() => { if (reopenDomainAlertRef.current) { reopenDomainAlertRef.current = false; setTimeout(showDomainAlert, 120); } }, [language]));
 
   const checkNicknameSensitive = async (nickname: string) => {
@@ -122,6 +121,7 @@ export default function RegisterScreen() {
   };
 
   const handleRegister = async () => {
+    if (submitting.current) return;
     if (!name || !email || !password || !confirmPassword) {
       setErrorMsg(t('fillRequiredFields'));
       return;
@@ -143,6 +143,7 @@ export default function RegisterScreen() {
     }
 
     // 收起键盘并让输入框失焦，给原生层留出几毫秒处理失焦的时间，然后再更新 loading 状态
+    submitting.current = true;
     Keyboard.dismiss();
 
     setTimeout(async () => {
@@ -173,8 +174,7 @@ export default function RegisterScreen() {
           setErrorMsg(translateAuthError(error.message, language));
         } else {
           try {
-            await SecureStore.setItemAsync('temp_signup_email', email.trim());
-            await SecureStore.setItemAsync('temp_signup_password', password);
+            await savePendingSignup(email.trim(), password);
           } catch (e) {
             console.warn('Failed to save temp signup credentials:', e);
           }
@@ -184,6 +184,7 @@ export default function RegisterScreen() {
       } catch (err) {
         setErrorMsg(t('networkError'));
       } finally {
+        submitting.current = false;
         setLoading(false);
       }
     }, 100);

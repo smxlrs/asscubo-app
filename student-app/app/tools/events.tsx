@@ -108,7 +108,7 @@ function formatChineseDate(value: string, withTime: boolean) {
   if (Number.isNaN(date.getTime())) return value;
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: EVENT_TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric',
-    hour: 'numeric', minute: '2-digit', hour12: false,
+    hour: 'numeric', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(date).reduce<Record<string, string>>((result, part) => {
     result[part.type] = part.value;
     return result;

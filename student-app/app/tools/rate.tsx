@@ -1,6 +1,7 @@
 import { networkErrorText } from '../../lib/networkMessages';
 import { fetchWithDeadline, networkErrorKey, requireSuccessfulResponse } from '../../lib/network';
-import { formatRome } from '../../lib/romeTime';
+import { formatRome, romeDay } from '../../lib/romeTime';
+import { editRateExpression, evaluateRateExpression, isRateOperator } from '../../lib/rateCalculator';
 import React, { useCallback, useEffect, useState } from 'react';
 import { 
   StyleSheet, 
@@ -9,7 +10,6 @@ import {
   Pressable, 
   ScrollView, 
   ActivityIndicator, 
-  Dimensions,
   Animated,
   RefreshControl,
   Platform
@@ -26,9 +26,17 @@ import {
   getCurrencyOption,
 } from '../../lib/currencies';
 
-const { width } = Dimensions.get('window');
-
 const DEFAULT_RATES: Record<string, number> = {};
+const RATE_CACHE_KEY = 'exchange_rates_eur_v1';
+type RateSnapshot = { rates: Record<string, number>; updatedAt: number };
+
+function validSnapshot(value: unknown): value is RateSnapshot {
+  if (!value || typeof value !== 'object') return false;
+  const { rates, updatedAt } = value as RateSnapshot;
+  return Number.isFinite(updatedAt) && updatedAt > 0 && !Number.isNaN(new Date(updatedAt).getTime())
+    && Boolean(rates && rates.EUR === 1 && rates.CNY > 0
+      && Object.values(rates).every(rate => typeof rate === 'number' && Number.isFinite(rate) && rate > 0));
+}
 
 const LOCALIZED = {
   zh: {
@@ -42,8 +50,10 @@ const LOCALIZED = {
     dataSource: '数据来源：ExchangeRate-API',
     benchmarkLabel: '实时行情基准 ({name}兑人民币)',
     inputSource: '输入源',
-    collapseKeyboard: '收起键盘 ▾',
-    reset: '重置',
+    collapseKeyboard: '收起键盘',
+    calculationError: '无法计算，请检查算式',
+    noData: '无数据',
+    cachedUpdateFailed: '更新失败！当前数据更新于 {date}',
     eur: '欧元',
     cny: '人民币',
     usd: '美元',
@@ -61,8 +71,10 @@ const LOCALIZED = {
     dataSource: '數據來源：ExchangeRate-API',
     benchmarkLabel: '即時行情基準 ({name}兌人民幣)',
     inputSource: '輸入源',
-    collapseKeyboard: '收起鍵盤 ▾',
-    reset: '重置',
+    collapseKeyboard: '收起鍵盤',
+    calculationError: '無法計算，請檢查算式',
+    noData: '無資料',
+    cachedUpdateFailed: '更新失敗！目前資料更新於 {date}',
     eur: '歐元',
     cny: '人民幣',
     usd: '美元',
@@ -80,8 +92,10 @@ const LOCALIZED = {
     dataSource: 'Source: ExchangeRate-API',
     benchmarkLabel: 'Benchmark ({name} to CNY)',
     inputSource: 'Input Source',
-    collapseKeyboard: 'Hide Keyboard ▾',
-    reset: 'Reset',
+    collapseKeyboard: 'Hide Keyboard',
+    calculationError: 'Cannot calculate. Check the expression.',
+    noData: 'No data',
+    cachedUpdateFailed: 'Update failed! Current rates are from {date}',
     eur: 'Euro',
     cny: 'Yuan',
     usd: 'US Dollar',
@@ -99,8 +113,10 @@ const LOCALIZED = {
     dataSource: 'Fonte: ExchangeRate-API',
     benchmarkLabel: 'Riferimento (da {name} a CNY)',
     inputSource: 'Sorgente',
-    collapseKeyboard: 'Nascondi tastiera ▾',
-    reset: 'Ripristina',
+    collapseKeyboard: 'Nascondi tastiera',
+    calculationError: 'Impossibile calcolare. Verifica l’espressione.',
+    noData: 'Nessun dato',
+    cachedUpdateFailed: 'Aggiornamento fallito! Dati aggiornati al {date}',
     eur: 'Euro',
     cny: 'Yuan',
     usd: 'Dollaro USA',
@@ -115,13 +131,17 @@ export default function RateConverterScreen() {
 
   // Exchange rates state
   const [rates, setRates] = useState<Record<string, number>>(DEFAULT_RATES);
-  const [lastUpdated, setLastUpdated] = useState<string>('无数据');
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const snapshot = React.useRef<RateSnapshot | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [displayedCurrencyCodes, setDisplayedCurrencyCodes] = useState<string[]>(DEFAULT_DISPLAYED_CURRENCY_CODES);
 
   // Active currency editing
   const [activeCurrency, setActiveCurrency] = useState<string>('EUR');
   const [showKeypad, setShowKeypad] = useState<boolean>(true);
+  const replaceNextInput = React.useRef(false);
+  const [expression, setExpression] = useState<string[]>([]);
   const [inputValues, setInputValues] = useState<Record<string, string>>({
     EUR: '1', CNY: '', USD: '', GBP: '',
   });
@@ -142,7 +162,11 @@ export default function RateConverterScreen() {
           .map((currency) => currency.code);
         if (selected.length > 0) {
           setDisplayedCurrencyCodes(selected);
-          setActiveCurrency((current) => selected.includes(current) ? current : selected[0]);
+          if (!selected.includes(latestInput.current.activeCurrency)) {
+            replaceNextInput.current = true;
+            setExpression([]);
+            setActiveCurrency(selected[0]);
+          }
         }
       })
       .catch(() => undefined);
@@ -227,29 +251,42 @@ export default function RateConverterScreen() {
   const latestInput = React.useRef({ inputValues, activeCurrency });
   latestInput.current = { inputValues, activeCurrency };
   const rateRequest = React.useRef(0);
+  const applySnapshot = (value: RateSnapshot) => {
+    snapshot.current = value;
+    setRates(value.rates);
+    setUpdatedAt(value.updatedAt);
+    const { inputValues, activeCurrency } = latestInput.current;
+    recalculate(inputValues[activeCurrency] || '0', activeCurrency, value.rates);
+  };
   const fetchRates = async (isManual: boolean = false) => {
     const request = ++rateRequest.current;
     setLoading(true);
     try {
+      if (!snapshot.current) {
+        try {
+          const cached = JSON.parse((await AsyncStorage.getItem(RATE_CACHE_KEY)) ?? 'null');
+          if (request !== rateRequest.current) return;
+          if (validSnapshot(cached)) applySnapshot(cached);
+        } catch {
+          // A missing or unreadable cache does not prevent an online refresh.
+        }
+      }
+      if (request !== rateRequest.current) return;
       const response = await fetchWithDeadline('https://open.er-api.com/v6/latest/EUR');
       requireSuccessfulResponse(response);
       const data = await response.json();
       if (request !== rateRequest.current) return;
-      if (response.ok && data && data.result === 'success' && data.rates && typeof data.rates.EUR === 'number') {
-        setRates(data.rates);
-        
-        // Format last update time
-        const date = new Date(data.time_last_update_unix * 1000);
-        setLastUpdated(`${localized.updatedAt} ${formatRome(date)}`);
-        
-        // Recalculate values based on new rates
-        recalculate(latestInput.current.inputValues[latestInput.current.activeCurrency] || '0', latestInput.current.activeCurrency, data.rates);
+      const value = { rates: data?.rates, updatedAt: Number(data?.time_last_update_unix) * 1000 };
+      if (response.ok && data?.result === 'success' && validSnapshot(value)) {
+        applySnapshot(value);
+        setUpdateError(null);
+        void AsyncStorage.setItem(RATE_CACHE_KEY, JSON.stringify(value)).catch(() => undefined);
         
         if (isManual) {
           showToast(localized.refreshSuccess);
         }
       } else {
-        setRates({}); setLastUpdated('requestErrorData'); setInputValues(current => ({ [latestInput.current.activeCurrency]: current[latestInput.current.activeCurrency] || '0' }));
+        setUpdateError('requestErrorData');
         if (isManual) {
           showToast(localized.invalidData, 'error');
         }
@@ -257,7 +294,7 @@ export default function RateConverterScreen() {
     } catch (error) {
       if (request !== rateRequest.current) return;
       console.log('Error fetching exchange rates:', error);
-      setRates({}); setLastUpdated(networkErrorKey(error)); setInputValues(current => ({ [latestInput.current.activeCurrency]: current[latestInput.current.activeCurrency] || '0' }));
+      setUpdateError(networkErrorKey(error));
       if (isManual) {
         showToast(networkErrorText(networkErrorKey(error), language), 'error');
       }
@@ -288,6 +325,7 @@ export default function RateConverterScreen() {
       } else {
         if (!Number.isFinite(rateInEUR) || !(currentRates[currency.code] > 0)) { newValues[currency.code] = ''; return; }
         const converted = rateInEUR * currentRates[currency.code];
+        if (!Number.isFinite(converted)) { newValues[currency.code] = ''; return; }
         // Format based on currency type (e.g. JPY, KRW usually don't show cents)
         if (currency.code === 'JPY' || currency.code === 'KRW') {
           newValues[currency.code] = converted.toFixed(0);
@@ -297,37 +335,45 @@ export default function RateConverterScreen() {
       }
     });
     
+    latestInput.current = { inputValues: newValues, activeCurrency: sourceCode };
     setInputValues(newValues);
   };
 
   const handleKeyPress = (key: string) => {
-    let currentInput = inputValues[activeCurrency] || '';
-
-    if (key === 'C') {
-      currentInput = '0';
-    } else if (key === '⌫') {
-      currentInput = currentInput.slice(0, -1);
-      if (currentInput === '' || currentInput === '-') {
-        currentInput = '0';
+    const current = expression.length ? expression : [inputValues[activeCurrency] || '0'];
+    if (key === '=') {
+      const result = evaluateRateExpression(current);
+      if (result === null) {
+        showToast(localized.calculationError, 'error');
+        return;
       }
-    } else if (key === '.') {
-      if (!currentInput.includes('.')) {
-        currentInput = currentInput === '' ? '0.' : currentInput + '.';
-      }
-    } else {
-      // Numbers or '00'
-      if (currentInput === '0' && key !== '00') {
-        currentInput = key;
-      } else if (currentInput !== '0') {
-        currentInput = currentInput + key;
-      }
+      setExpression([]);
+      replaceNextInput.current = true;
+      recalculate(result, activeCurrency, rates);
+      return;
     }
 
-    setInputValues(prev => ({
-      ...prev,
-      [activeCurrency]: currentInput
-    }));
-    recalculate(currentInput, activeCurrency, rates);
+    const next = editRateExpression(current, key, replaceNextInput.current);
+    replaceNextInput.current = false;
+    setExpression(next.length > 1 ? next : []);
+    const result = next.length === 1 ? next[0] : evaluateRateExpression(next);
+    if (result !== null) recalculate(result, activeCurrency, rates);
+  };
+
+  const renderKey = (key: string) => {
+    const isEquals = key === '=';
+    const isAction = isRateOperator(key) || key === 'C' || key === '⌫';
+    return (
+      <Pressable
+        key={key}
+        style={[styles.keyBtn, isEquals && styles.equalsKey, {
+          backgroundColor: isEquals ? colors.primary : isDark ? '#1C1C1C' : '#F2F4F7',
+        }]}
+        onPress={() => handleKeyPress(key)}
+      >
+        <Text style={[styles.keyText, { color: isEquals ? '#FFF' : isAction ? colors.primary : colors.textPrimary }]}>{key}</Text>
+      </Pressable>
+    );
   };
 
   // Dynamic header currency info
@@ -342,11 +388,16 @@ export default function RateConverterScreen() {
       
     return {
       label: localized.benchmarkLabel.replace('{name}', displayName),
-      value: Number.isFinite(rateToCny) ? `1 ${displayCode} = ${rateToCny.toFixed(4)} CNY` : networkErrorText(lastUpdated, language, true)
+      value: Number.isFinite(rateToCny) ? `1 ${displayCode} = ${rateToCny.toFixed(4)} CNY` : localized.noData
     };
   };
 
   const cardInfo = getDynamicCardInfo();
+  const updateText = updatedAt !== null
+    ? updateError
+      ? localized.cachedUpdateFailed.replace('{date}', romeDay(updatedAt).replace(/-/g, '/'))
+      : `${localized.updatedAt} ${formatRome(updatedAt)}`
+    : updateError ? networkErrorText(updateError, language) : localized.noData;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
@@ -389,9 +440,8 @@ export default function RateConverterScreen() {
               {cardInfo.value}
             </Text>
           </View>
-          <View style={{ flexDirection: lastUpdated.startsWith('requestError') ? 'column' : 'row', justifyContent: 'space-between', alignItems: lastUpdated.startsWith('requestError') ? 'flex-start' : 'center', marginTop: 6 }}>
-            <Text style={[styles.updatedText, { color: colors.textMuted }]}>{networkErrorText(lastUpdated, language)}</Text>
-            <Text style={{ fontSize: 11, color: colors.textMuted }}>{localized.dataSource}</Text>
+          <View style={{ marginTop: 6 }}>
+            <Text style={[styles.updatedText, { color: updateError ? colors.error : colors.textMuted }]}>{updateText}</Text>
           </View>
         </View>
 
@@ -411,6 +461,10 @@ export default function RateConverterScreen() {
                   }
                 ]}
                 onPress={() => {
+                  if (currency.code !== activeCurrency) {
+                    replaceNextInput.current = true;
+                    setExpression([]);
+                  }
                   setActiveCurrency(currency.code);
                   setShowKeypad(true);
                 }}
@@ -445,75 +499,42 @@ export default function RateConverterScreen() {
             );
           })}
         </View>
+        <Text style={[styles.updatedText, styles.dataSource, { color: colors.textMuted }]}>{localized.dataSource}</Text>
       </ScrollView>
 
       {/* Keyboard Toolbar for Collapse */}
       {showKeypad && (
-        <View style={[styles.keypadToolbar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-          <Text style={[styles.toolbarTitle, { color: colors.textSecondary, fontSize: 12 }]}>
-            {localized.inputSource}: {getCurrencyOption(activeCurrency)?.currencyName || activeCurrency}
-          </Text>
-          <Pressable style={styles.collapseBtn} onPress={() => setShowKeypad(false)}>
-            <Text style={[styles.collapseText, { color: colors.primary, fontSize: 13, fontWeight: '600' }]}>{localized.collapseKeyboard}</Text>
-          </Pressable>
+        <View style={{ backgroundColor: colors.surface, borderTopColor: colors.border, borderTopWidth: 1 }}>
+          <View style={styles.keypadToolbar}>
+            <Text style={[styles.toolbarTitle, { color: colors.textSecondary, fontSize: 12, flex: 1 }]} numberOfLines={1}>
+              {localized.inputSource}: {getCurrencyOption(activeCurrency)?.currencyName || activeCurrency}
+            </Text>
+            <Pressable onPress={() => setShowKeypad(false)} hitSlop={8}>
+              <Text style={{ color: colors.primary, fontSize: 12 }}>{localized.collapseKeyboard}</Text>
+            </Pressable>
+          </View>
+          {expression.length > 1 && (
+            <Text style={[styles.expression, { color: evaluateRateExpression(expression) === null ? colors.error : colors.textSecondary }]} numberOfLines={2}>
+              {evaluateRateExpression(expression) === null ? localized.calculationError + ' · ' : ''}{expression.join(' ')}
+            </Text>
+          )}
         </View>
       )}
 
       {/* Calculator Keypad */}
       {showKeypad && (
         <View style={[styles.keypadContainer, { backgroundColor: colors.surface }]}>
-          <View style={styles.keypadRow}>
-            {['7', '8', '9', '⌫'].map(key => (
-              <Pressable 
-                key={key} 
-                style={[styles.keyBtn, { backgroundColor: isDark ? '#1C1C1C' : '#F2F4F7' }]}
-                onPress={() => handleKeyPress(key)}
-              >
-                <Text style={[styles.keyText, { color: key === '⌫' ? colors.error : colors.textPrimary }]}>{key}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <View style={styles.keypadRow}>
-            {['4', '5', '6', 'C'].map(key => (
-              <Pressable 
-                key={key} 
-                style={[styles.keyBtn, { backgroundColor: isDark ? '#1C1C1C' : '#F2F4F7' }]}
-                onPress={() => handleKeyPress(key)}
-              >
-                <Text style={[styles.keyText, { color: key === 'C' ? colors.primary : colors.textPrimary }]}>{key}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <View style={styles.keypadRow}>
-            {['1', '2', '3', '.'].map(key => (
-              <Pressable 
-                key={key} 
-                style={[styles.keyBtn, { backgroundColor: isDark ? '#1C1C1C' : '#F2F4F7' }]}
-                onPress={() => handleKeyPress(key)}
-              >
-                <Text style={[styles.keyText, { color: colors.textPrimary }]}>{key}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <View style={styles.keypadRow}>
-            {['00', '0', 'Done'].map(key => {
-              const isDone = key === 'Done';
-              return (
-                <Pressable 
-                  key={key} 
-                  style={[
-                    styles.keyBtn, 
-                    isDone ? { flex: 2, backgroundColor: colors.primary } : { backgroundColor: isDark ? '#1C1C1C' : '#F2F4F7' }
-                  ]}
-                  onPress={() => isDone ? handleKeyPress('C') : handleKeyPress(key)} // Done clears back to 0 or resets
-                >
-                  <Text style={[styles.keyText, { color: isDone ? '#FFF' : colors.textPrimary }]}>
-                    {isDone ? localized.reset : key}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {[
+            ['7', '4', '1', '00'],
+            ['8', '5', '2', '0'],
+            ['9', '6', '3', '.'],
+            ['÷', '×', '−', '+'],
+            ['⌫', 'C', '='],
+          ].map(column => (
+            <View key={column[0]} style={styles.keypadColumn}>
+              {column.map(renderKey)}
+            </View>
+          ))}
         </View>
       )}
        {/* Toast Notification */}
@@ -619,6 +640,10 @@ const styles = StyleSheet.create({
   updatedText: {
     fontSize: 11,
   },
+  dataSource: {
+    marginTop: 16,
+    textAlign: 'center',
+  },
   currencyList: {
     gap: 12,
   },
@@ -673,30 +698,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderTopWidth: 1,
+    gap: 8,
   },
   toolbarTitle: {
     fontWeight: '500',
   },
-  collapseBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-  collapseText: {
-    textAlign: 'right',
-  },
   keypadContainer: {
+    flexDirection: 'row',
+    gap: 8,
     padding: 8,
     paddingBottom: 24,
   },
-  keypadRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  keypadColumn: {
+    flex: 1,
     marginBottom: 8,
     gap: 8,
   },
+  expression: {
+    paddingHorizontal: 16,
+    paddingBottom: 6,
+    fontSize: 13,
+    textAlign: 'right',
+  },
   keyBtn: {
-    flex: 1,
     height: 52,
     borderRadius: 12,
     justifyContent: 'center',
@@ -706,6 +730,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
+  },
+  equalsKey: {
+    height: 112,
   },
   keyText: {
     fontSize: 18,
