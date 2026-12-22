@@ -39,7 +39,3 @@ npx expo start -c
 ### 3. 环境配置
 - 新生手册数据托管在 Supabase，需在项目根目录创建 `.env` 文件并配置 Supabase URL 和 API Key。
 - 预置词典 MDX 文件需放在 `assets/dicts/` 目录下。
-
-## 开源协议
-
-MIT License
