@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Boxue App Links
  * Description: Verifies the Boxue app domain and handles shared article and tool links.
- * Version: 1.0.5
+ * Version: 1.0.6
  * Author: smxlrs
  */
 
@@ -42,6 +42,17 @@ add_action( 'init', function () {
         status_header( 200 );
         header( 'Content-Type: application/json' );
         readfile( __DIR__ . '/assetlinks.json' );
+        exit;
+    }
+
+    if ( $path === '/.well-known/apple-app-site-association' ) {
+        $association = __DIR__ . '/apple-app-site-association';
+        if ( ! is_readable( $association ) ) {
+            return;
+        }
+        status_header( 200 );
+        header( 'Content-Type: application/json' );
+        readfile( $association );
         exit;
     }
 

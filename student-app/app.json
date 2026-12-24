@@ -2,7 +2,7 @@
   "expo": {
     "name": "博学",
     "slug": "union-student-app",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -88,6 +88,7 @@
       "deploymentTarget": "16.4",
       "supportsTablet": false,
       "bundleIdentifier": "com.asscuboxue.app",
+      "associatedDomains": ["applinks:asscubo.it"],
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
         "CFBundleLocalizations": [

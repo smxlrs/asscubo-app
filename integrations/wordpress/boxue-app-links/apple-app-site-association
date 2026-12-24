@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["G32H2DW5FM.com.asscuboxue.app"],
+        "components": [{ "/": "/open/*" }]
+      }
+    ]
+  }
+}

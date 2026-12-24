@@ -2,6 +2,12 @@
 
 ## 跳转1 · Android
 
+### iOS 通用链接
+
+- Expo 已为 `com.asscuboxue.app` 配置 `applinks:asscubo.it`，本地核验生成的 iOS Associated Domains entitlement 正确。iOS 沿用已有的分享路由。
+- WordPress 插件 1.0.6 提供 `/.well-known/apple-app-site-association`。关联标识 `G32H2DW5FM.com.asscuboxue.app` 来自既有 iOS 已签名构建的描述文件。网站源站与 Apple CDN 均已实测返回 HTTP 200 和正确的关联文件，只匹配 `/open/*` 分享路径。安卓签名关联文件也仍返回 HTTP 200。
+- 用户已在 Apple Developer 为 `com.asscuboxue.app` 启用「关联域名」（Associated Domains）。下一步用包含该能力的描述文件重新签名构建，再通过 TestFlight 在 iPhone 上从「信息」或「备忘录」点开文章和工具分享链接。iPhone 浏览器访问罢工分享地址的 App Store 回退已核验。
+
 - Boxue App Links 1.0.5 增加 `/open/train/strike/<id>`。新版 App 通过公告内容派生 ID，打开链接会直接展开对应卡片，公告脱离官方列表后显示失效提示。公交改线保留 `/open/bus/alert/<UUID>`，再次打开同一个分享链接也会显示详情。插件 ZIP 待网站替换，Android App Links 待新版安装包验证。
 
 - App 1.1.21 包含安卓专用分享链接及工具界面调整。站名可展开或收起公交站牌卡片，空教室的官网验证留在 App 内，拦截外部跳转和弹窗。Telegram 通用卡片已在手机验证，微信原生卡片暂缓。Android App Links 仍待 Google Play 内测包真机验证。
