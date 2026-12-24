@@ -92,6 +92,9 @@ const LOCALIZED: Record<Language, Record<string, string>> = {
 export default function TransportStrikesScreen() {
   const { colors, language } = useTheme();
   const { sharedStrike, linkVisit } = useLocalSearchParams<{ sharedStrike?: string; linkVisit?: string }>();
+  const shareVisit = sharedStrike ? `${sharedStrike}:${linkVisit ?? ''}` : null;
+  const requestId = useRef(0);
+  const [loadedShareVisit, setLoadedShareVisit] = useState<string | null>(null);
   const [strikes, setStrikes] = useState<VtTransportStrike[]>([]);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
@@ -108,20 +111,24 @@ export default function TransportStrikesScreen() {
   const localizeOfficial = (value: string) => language === 'zh' || language === 'zh-Hant' ? ZH_OFFICIAL_LABELS[value] || value : value;
 
   const loadStrikes = useCallback(async (minimumDuration = 0) => {
+    const request = ++requestId.current;
     const startedAt = Date.now();
     setLoading(true);
     const result = await getTransportStrikes();
     const remaining = Math.max(0, minimumDuration - (Date.now() - startedAt));
     if (remaining > 0) await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+    if (request !== requestId.current) return;
     setStrikes(result.strikes);
     setAvailable(result.available);
+    setLoadedShareVisit(shareVisit);
     setLoading(false);
     return result;
-  }, []);
+  }, [shareVisit]);
 
   useEffect(() => {
-    loadStrikes();
-  }, [loadStrikes, linkVisit]);
+    void loadStrikes();
+    return () => { requestId.current++; };
+  }, [loadStrikes]);
 
   useEffect(() => () => {
     if (refreshSuccessTimer.current) clearTimeout(refreshSuccessTimer.current);
@@ -139,7 +146,7 @@ export default function TransportStrikesScreen() {
 
   const handleRefresh = useCallback(async () => {
     const result = await loadStrikes(1000);
-    if (result.available) showSuccessFeedback();
+    if (result?.available) showSuccessFeedback();
   }, [loadStrikes, showSuccessFeedback]);
 
   const regionOptions = useMemo(() => [...new Set(strikes
@@ -197,7 +204,7 @@ export default function TransportStrikesScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.headerButton} hitSlop={10}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')} style={styles.headerButton} hitSlop={10}>
           <MaterialIcons name="arrow-back" size={24} color="#A31621" />
         </Pressable>
         <View style={styles.headerTitle}>
@@ -246,7 +253,7 @@ export default function TransportStrikesScreen() {
         onLayout={(event) => setListTop(event.nativeEvent.layout.y)}
         refreshControl={<RefreshControl refreshing={loading && available !== null} onRefresh={handleRefresh} tintColor={colors.primary} colors={[colors.primary]} progressViewOffset={64} />}
       >
-        {loading && (available === null || (sharedStrike && !sharedCard)) ? (
+        {(shareVisit && loadedShareVisit !== shareVisit) || (loading && (available === null || (sharedStrike && !sharedCard))) ? (
           <View style={styles.statusContainer}><ActivityIndicator color={colors.primary} /><Text style={[styles.statusText, { color: colors.textSecondary }]}>{t('loading')}</Text></View>
         ) : !available ? (
           <View style={styles.statusContainer}><MaterialIcons name="cloud-off" size={42} color={colors.textMuted} /><Text style={[styles.statusText, { color: colors.textSecondary }]}>{t('unavailable')}</Text></View>

@@ -31,6 +31,45 @@ function deferred() {
 }
 const media = load(source('lib/feedbackMedia.ts'));
 
+test('transit notice pages ignore a delayed refresh after a shared-link request finishes', async () => {
+  for (const [file, name, loader, setter, field] of [
+    ['app/tools/bus/alerts.tsx', 'load', 'getTperServiceAlerts', 'setAlerts', 'alerts'],
+    ['app/tools/train/strikes.tsx', 'loadStrikes', 'getTransportStrikes', 'setStrikes', 'strikes'],
+  ]) {
+    const calls = [];
+    const state = {};
+    let finishDelay;
+    const globals = {
+      requestId: { current: 0 },
+      shareVisit: 'old:1',
+      Date: { now: () => 0 },
+      useCallback: callback => callback,
+      setTimeout: resolve => { finishDelay = resolve; },
+      [loader]: () => {
+        const request = deferred();
+        calls.push(request);
+        return request.promise;
+      },
+      [setter]: notices => { state.notices = notices; },
+      setAvailable: value => { state.available = value; },
+      setLastSyncedAt: () => {},
+      setLoadedShareVisit: value => { state.visit = value; },
+      setLoading: value => { state.loading = value; },
+    };
+    const refresh = handler(file, name, globals)(1000);
+    calls[0].resolve({ [field]: ['stale'], available: false });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(finishDelay);
+
+    const shared = handler(file, name, { ...globals, shareVisit: 'new:2' })();
+    calls[1].resolve({ [field]: ['current'], available: true });
+    assert.equal((await shared).available, true);
+    finishDelay();
+    assert.equal(await refresh, undefined);
+    assert.deepEqual(state, { loading: false, notices: ['current'], available: true, visit: 'new:2' });
+  }
+});
+
 function screenEffect(file, effectName, globals) {
   const ast = ts.createSourceFile(file, source(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let callback;

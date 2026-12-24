@@ -37,6 +37,7 @@ function dateLabel(value: string | null, language: string) {
 export default function BusServiceAlertsScreen() {
   const { colors, language } = useTheme();
   const params = useLocalSearchParams<{ line?: string; sharedAlert?: string; linkVisit?: string }>();
+  const shareVisit = params.sharedAlert ? `${params.sharedAlert}:${params.linkVisit ?? ''}` : null;
   const copy = COPY[language] || COPY.en;
   const shareCopy = {
     zh: { source: '打开原公告', share: '分享', expired: '该公告已失效或不存在。' },
@@ -45,6 +46,8 @@ export default function BusServiceAlertsScreen() {
     it: { source: 'Apri avviso', share: 'Condividi', expired: 'L’avviso è scaduto o non è più disponibile.' },
   }[language];
   const handledShare = useRef<string | null>(null);
+  const requestId = useRef(0);
+  const [loadedShareVisit, setLoadedShareVisit] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<TperServiceAlert[]>([]);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -62,19 +65,26 @@ export default function BusServiceAlertsScreen() {
   const refreshSuccessTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async (minimumDuration = 0) => {
+    const request = ++requestId.current;
     const startedAt = Date.now();
     setLoading(true);
-    const result = await getTperServiceAlerts();
+    const result = await getTperServiceAlerts().catch(() => ({ alerts: [], available: false, lastSyncedAt: null }));
     const remaining = Math.max(0, minimumDuration - (Date.now() - startedAt));
     if (remaining > 0) await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+    if (request !== requestId.current) return;
     setAlerts(result.alerts);
     setAvailable(result.available);
     setLastSyncedAt(result.lastSyncedAt);
+    setLoadedShareVisit(shareVisit);
     setLoading(false);
     return result;
-  }, []);
+  }, [shareVisit]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (shareVisit) setSelected(null);
+    void load();
+    return () => { requestId.current++; };
+  }, [load, shareVisit]);
 
   useEffect(() => () => {
     if (refreshSuccessTimer.current) clearTimeout(refreshSuccessTimer.current);
@@ -92,7 +102,7 @@ export default function BusServiceAlertsScreen() {
 
   const handleRefresh = useCallback(async () => {
     const result = await load(1000);
-    if (result.available) showSuccessFeedback();
+    if (result?.available) showSuccessFeedback();
   }, [load, showSuccessFeedback]);
 
   const lines = useMemo(() => [...new Set(alerts.flatMap((alert) => alert.affected_lines.map(normalizeLine)))].sort(compareLines), [alerts]);
@@ -106,17 +116,15 @@ export default function BusServiceAlertsScreen() {
   };
 
   useEffect(() => {
-    const id = params.sharedAlert;
-    const visit = `${id}:${params.linkVisit ?? ''}`;
-    if (!id || !available || loading || handledShare.current === visit) return;
-    handledShare.current = visit;
-    const notice = alerts.find(alert => alert.id === id);
+    if (!shareVisit || loadedShareVisit !== shareVisit || !available || loading || handledShare.current === shareVisit) return;
+    handledShare.current = shareVisit;
+    const notice = alerts.find(alert => alert.id === params.sharedAlert);
     if (notice) openNotice(notice);
     else {
       setSelected(null);
       appAlert.alert(copy.details, shareCopy.expired);
     }
-  }, [params.sharedAlert, params.linkVisit, available, loading, alerts, copy.details, shareCopy.expired]);
+  }, [params.sharedAlert, shareVisit, loadedShareVisit, available, loading, alerts, copy.details, shareCopy.expired]);
 
   const toggleTranslation = async () => {
     if (!selected) return;
