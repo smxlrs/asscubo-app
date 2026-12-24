@@ -48,7 +48,7 @@ test('tool links preserve stable identifiers and train run identity', () => {
     [links.shareLink('bus', '702'), '/tools/bus?sharedStop=702'],
     [links.shareLink('train', '9520', 'S05043', '1792323000000'), '/tools/train/train-status?trainNumber=9520&departureStationID=S05043&timestamp=1792323000000&shared=1'],
   ];
-  for (const [path, route] of cases) assert.equal(redirectSystemPath({ path, initial: true }), route);
+  for (const [path, route] of cases) assert.equal(links.sharedDestination(path), route);
   assert.equal(links.sharedDestination('https://asscubo.it/open/bus/abc'), undefined);
   assert.equal(links.sharedDestination('https://asscubo.it/open/train/9520/S05043/0'), undefined);
 });
@@ -106,4 +106,24 @@ test('bus notices and strike links open the exact card on cold and warm starts',
     assert.notEqual(first.searchParams.get('linkVisit'), second.searchParams.get('linkVisit'));
   }
   assert.equal(links.sharedDestination(links.shareLink('train', 'strike', 'invalid')), undefined);
+});
+
+test('reopening the same bus stop or arrival creates a new visit while preserving query details', () => {
+  for (const arrival of [false, true]) {
+    const path = arrival
+      ? links.shareLink('bus', '702', '27') + '?vehicle=123&time=12%3A30&date=2026-12-22'
+      : links.shareLink('bus', '702');
+    const first = new URL(redirectSystemPath({ path, initial: true }), 'https://example.test');
+    const second = new URL(redirectSystemPath({ path, initial: false }), 'https://example.test');
+    for (const route of [first, second]) {
+      assert.equal(route.pathname, '/tools/bus');
+      assert.equal(route.searchParams.get('sharedStop'), '702');
+      assert.equal(route.searchParams.get('sharedLine'), arrival ? '27' : null);
+      assert.equal(route.searchParams.get('vehicle'), arrival ? '123' : null);
+      assert.equal(route.searchParams.get('time'), arrival ? '12:30' : null);
+      assert.equal(route.searchParams.get('date'), arrival ? '2026-12-22' : null);
+      assert.ok(route.searchParams.get('linkVisit'));
+    }
+    assert.notEqual(first.searchParams.get('linkVisit'), second.searchParams.get('linkVisit'));
+  }
 });

@@ -616,7 +616,9 @@ const getMapHtml = (isDark: boolean, localized: any) => `
 `;
 
 export default function BusBoardScreen() {
-  const { sharedStop, sharedLine, vehicle, time: sharedTime, date: sharedDate } = useLocalSearchParams<{ sharedStop?: string; sharedLine?: string; vehicle?: string; time?: string; date?: string }>();
+  const { sharedStop, sharedLine, vehicle, time: sharedTime, date: sharedDate, linkVisit } = useLocalSearchParams<{
+    sharedStop?: string; sharedLine?: string; vehicle?: string; time?: string; date?: string; linkVisit?: string;
+  }>();
   const { colors, isDark, language, t } = useTheme();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
   const mapSource = useMemo(() => ({ html: getMapHtml(isDark, localized) }), [isDark, localized]);
@@ -1063,7 +1065,7 @@ export default function BusBoardScreen() {
       setLineFilterInput(line);
       void executeQuery(sharedStop, undefined, line, line ? { vehicle, time: sharedTime, date: sharedDate } : undefined);
     }
-  }, [sharedStop, sharedLine, vehicle, sharedTime, sharedDate]);
+  }, [sharedStop, sharedLine, vehicle, sharedTime, sharedDate, linkVisit]);
 
   const handleCloseCard = () => {
     stopRequest.current++;

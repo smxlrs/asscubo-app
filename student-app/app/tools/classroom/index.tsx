@@ -776,7 +776,13 @@ export default function EmptyClassroomScreen() {
   // Card expanded timeline states
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   useEffect(() => {
-    if (sharedRoom) setExpandedCardId(sharedRoom);
+    if (!sharedRoom) return;
+    setExpandedCardId(sharedRoom);
+    setIsSearching(false);
+    setSearchQuery('');
+    setShowCampusModal(false);
+    setShowBuildingModal(false);
+    setShowCapacityModal(false);
   }, [sharedRoom]);
 
   // Toast State for Refresh feedback
@@ -926,16 +932,16 @@ export default function EmptyClassroomScreen() {
   }, []);
 
   useAndroidBackHandler(() => {
-    if (isSearching) {
+    if (!sharedRoom && isSearching) {
       setIsSearching(false);
       setSearchQuery('');
       return true;
     }
     return false;
-  }, [isSearching]);
+  }, [isSearching, sharedRoom]);
 
   useEffect(() => {
-    if (searchQuery.trim().length > 0) {
+    if (!sharedRoom && searchQuery.trim().length > 0) {
       if (!hasAutoScrolled.current && listHeaderY > 0) {
         scrollViewRef.current?.scrollTo({ y: listHeaderY - 10, animated: true });
         hasAutoScrolled.current = true;
@@ -946,7 +952,7 @@ export default function EmptyClassroomScreen() {
         hasAutoScrolled.current = false;
       }
     }
-  }, [searchQuery, listHeaderY]);
+  }, [searchQuery, listHeaderY, sharedRoom]);
 
   // Compute unique buildings from classrooms list
   const buildings = useMemo(() => {
@@ -1185,7 +1191,7 @@ export default function EmptyClassroomScreen() {
   }, [capacityFilter, activeLang]);
 
   const handleBack = () => {
-    if (isSearching) {
+    if (!sharedRoom && isSearching) {
       setIsSearching(false);
       setSearchQuery('');
     } else {
@@ -1203,7 +1209,7 @@ export default function EmptyClassroomScreen() {
           <MaterialIcons name="arrow-back" size={24} color="#A31621" />
         </Pressable>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{getTxt('title')}</Text>
-        <Pressable 
+        {sharedRoom ? <View style={styles.refreshButton} /> : <Pressable
           style={styles.refreshButton} 
           onPress={() => {
             setIsSearching(!isSearching);
@@ -1211,7 +1217,7 @@ export default function EmptyClassroomScreen() {
           }}
         >
           <MaterialIcons name={isSearching ? "close" : "search"} size={24} color={colors.primary} />
-        </Pressable>
+        </Pressable>}
       </View>
 
       {sharedRoom && (
@@ -1219,7 +1225,7 @@ export default function EmptyClassroomScreen() {
           <Text style={{ color: colors.primary }}>{({ zh: '显示全部教室', 'zh-Hant': '顯示全部教室', en: 'Show all classrooms', it: 'Mostra tutte le aule' })[language]}</Text>
         </Pressable>
       )}
-      {isSearching && (
+      {!sharedRoom && isSearching && (
         <View style={styles.searchBarContainer}>
           <TextInput
             style={[
@@ -1349,7 +1355,7 @@ export default function EmptyClassroomScreen() {
             </View>
 
             {/* Dropdown Filters Row */}
-            <View style={styles.dropdownFiltersRow}>
+            {!sharedRoom && <View style={styles.dropdownFiltersRow}>
               {/* Campus Dropdown Button */}
               <Pressable 
                 style={[
@@ -1430,7 +1436,7 @@ export default function EmptyClassroomScreen() {
                   color={capacityFilter === 'all' ? colors.textSecondary : colors.primary} 
                 />
               </Pressable>
-            </View>
+            </View>}
 
             {/* Classrooms List */}
             <View 
@@ -1675,7 +1681,7 @@ export default function EmptyClassroomScreen() {
 
       {/* Campus Selector Modal Overlay */}
       <AnimatedModal
-        visible={showCampusModal}
+        visible={!sharedRoom && showCampusModal}
         onClose={() => setShowCampusModal(false)}
         title={getTxt('selectCampus')}
         colors={colors}
@@ -1731,7 +1737,7 @@ export default function EmptyClassroomScreen() {
 
       {/* Building Selector Modal Overlay */}
       <AnimatedModal
-        visible={showBuildingModal}
+        visible={!sharedRoom && showBuildingModal}
         onClose={() => setShowBuildingModal(false)}
         title={getTxt('selectBuilding')}
         colors={colors}
@@ -1803,7 +1809,7 @@ export default function EmptyClassroomScreen() {
 
       {/* Capacity Selector Modal Overlay */}
       <AnimatedModal
-        visible={showCapacityModal}
+        visible={!sharedRoom && showCapacityModal}
         onClose={() => setShowCapacityModal(false)}
         title={getTxt('selectCapacity')}
         colors={colors}
