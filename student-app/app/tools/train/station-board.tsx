@@ -15,6 +15,9 @@ import {
   Platform
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
+import { shareTool } from '../../../components/ToolShareButton';
+import TrainDetailMenu from '../../../components/TrainDetailMenu';
+import { shareLink } from '../../../lib/articleLinks';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -733,7 +736,7 @@ export default function StationBoardScreen() {
       <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')} style={styles.backButton}>
             <MaterialIcons name="arrow-back" size={24} color="#A31621" />
           </Pressable>
           <View style={styles.headerTitleContainer}>
@@ -742,24 +745,9 @@ export default function StationBoardScreen() {
               text={stationName || t('title')}
             />
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {stationID && (
-              <Pressable onPress={toggleStar} style={styles.backButton}>
-                <MaterialIcons
-                  name={isStarred ? "star" : "star-border"}
-                  size={24}
-                  color={isStarred ? colors.primary : colors.textPrimary}
-                />
-              </Pressable>
-            )}
-            <Pressable onPress={handleRefresh} style={styles.backButton} disabled={isCurrentTabLoading}>
-              {isCurrentTabLoading ? (
-                <ActivityIndicator size="small" color={colors.textPrimary} />
-              ) : (
-                <MaterialIcons name="refresh" size={24} color={colors.textPrimary} />
-              )}
-            </Pressable>
-          </View>
+          <TrainDetailMenu starred={isStarred} onFavorite={stationID ? toggleStar : undefined}
+            onShare={stationID ? () => shareTool(stationName || stationID, shareLink('train', 'station', stationID, boardMode), language) : undefined}
+            onRefresh={handleRefresh} refreshing={isCurrentTabLoading} />
         </View>
 
         {/* Mode Selector */}
@@ -967,6 +955,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   backButton: {
+    width: 40,
     padding: 8,
   },
   headerTitleContainer: {

@@ -15,15 +15,16 @@ import {
   ActivityIndicator,
   Dimensions,
   Animated,
-  LayoutAnimation,
   Platform,
-  UIManager,
   Linking,
   RefreshControl,
   Modal,
   TextInput
 } from 'react-native';
-import { router } from 'expo-router';
+import Reanimated, { LinearTransition, FadeIn, FadeOut } from 'react-native-reanimated';
+import { router, useLocalSearchParams } from 'expo-router';
+import ToolShareButton from '../../../components/ToolShareButton';
+import { shareLink } from '../../../lib/articleLinks';
 import { useTheme, Language } from '../../../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -121,7 +122,7 @@ const LOCALIZED_STRINGS: Record<Language, Record<string, string>> = {
     seatsUnitSmall: '人',
     seatsUnitFull: '个座位',
     timelineTitle: '今日开放时段占用图 (时间轴)',
-    oneClickGo: '一键前往',
+    oneClickGo: '前往',
     noBookingText: '今日暂无占用，整天可用',
     occupiedLabel: '占',
     studyFree: '空闲可自习',
@@ -163,7 +164,7 @@ const LOCALIZED_STRINGS: Record<Language, Record<string, string>> = {
     seatsUnitSmall: '人',
     seatsUnitFull: '個座位',
     timelineTitle: '今日開放時段占用圖 (時間軸)',
-    oneClickGo: '一鍵前往',
+    oneClickGo: '前往',
     noBookingText: '今日暫無占用，整天可用',
     occupiedLabel: '占',
     studyFree: '空閑可自習',
@@ -732,6 +733,7 @@ const AnimatedModal: React.FC<AnimatedModalProps> = ({
 };
 
 export default function EmptyClassroomScreen() {
+  const { sharedRoom } = useLocalSearchParams<{ sharedRoom?: string }>();
   const { colors, isDark, language } = useTheme();
   
   const activeLang = (language === 'zh' || language === 'zh-Hant' || language === 'en' || language === 'it') ? language : 'zh';
@@ -773,6 +775,9 @@ export default function EmptyClassroomScreen() {
 
   // Card expanded timeline states
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+  useEffect(() => {
+    if (sharedRoom) setExpandedCardId(sharedRoom);
+  }, [sharedRoom]);
 
   // Toast State for Refresh feedback
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -1057,6 +1062,7 @@ export default function EmptyClassroomScreen() {
         };
       })
       .filter(aula => {
+        if (sharedRoom) return String(aula.id) === sharedRoom;
         // 0. Campus filter
         if (selectedCampus !== 'all') {
           const comune = aula.relazioneEdificio?.comune || aula.edificio?.comune;
@@ -1102,7 +1108,7 @@ export default function EmptyClassroomScreen() {
         if (scoreA !== scoreB) return scoreA - scoreB;
         return a.descrizione.localeCompare(b.descrizione);
       });
-  }, [classrooms, classroomOccupations, queryTimeRange, selectedBuildingId, capacityFilter, selectedCampus, searchQuery]);
+  }, [classrooms, classroomOccupations, queryTimeRange, selectedBuildingId, capacityFilter, selectedCampus, searchQuery, sharedRoom]);
 
   // Counting available classrooms
   const availableCount = useMemo(() => {
@@ -1154,7 +1160,6 @@ export default function EmptyClassroomScreen() {
   };
 
   const handleCardPress = (id: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     if (expandedCardId === id) {
       setExpandedCardId(null);
     } else {
@@ -1184,7 +1189,8 @@ export default function EmptyClassroomScreen() {
       setIsSearching(false);
       setSearchQuery('');
     } else {
-      router.back();
+      if (router.canGoBack()) router.back();
+      else router.replace('/(tabs)');
     }
   };
 
@@ -1208,6 +1214,11 @@ export default function EmptyClassroomScreen() {
         </Pressable>
       </View>
 
+      {sharedRoom && (
+        <Pressable style={{ padding: 12, alignItems: 'center' }} onPress={() => router.setParams({ sharedRoom: '' })}>
+          <Text style={{ color: colors.primary }}>{({ zh: '显示全部教室', 'zh-Hant': '顯示全部教室', en: 'Show all classrooms', it: 'Mostra tutte le aule' })[language]}</Text>
+        </Pressable>
+      )}
       {isSearching && (
         <View style={styles.searchBarContainer}>
           <TextInput
@@ -1447,8 +1458,9 @@ export default function EmptyClassroomScreen() {
                 const slots = getTimelineSlots(aula.bookings, openTime, closeTime);
 
                 return (
-                  <View 
-                    key={aula.id} 
+                  <Reanimated.View
+                    key={aula.id}
+                    layout={LinearTransition.duration(220)}
                     style={[
                       styles.classroomCard, 
                       { backgroundColor: colors.surface, borderColor: colors.border },
@@ -1529,9 +1541,11 @@ export default function EmptyClassroomScreen() {
 
                     {/* Timeline view when expanded */}
                     {isExpanded && (
-                      <View style={[styles.timelineContainer, { borderTopColor: colors.border }]}>
+                      <Reanimated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(130)} style={[styles.timelineContainer, { borderTopColor: colors.border }]}>
                         <View style={styles.timelineHeader}>
                           <Text style={[styles.timelineTitle, { color: colors.textPrimary }]}>{getTxt('timelineTitle')}</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <ToolShareButton filled title={aula.descrizione} url={shareLink('classroom', String(aula.id))} />
                           {(() => {
                             const lat = aula.relazioneEdificio?.geo?.lat || aula.edificio?.geo?.lat;
                             const lng = aula.relazioneEdificio?.geo?.lng || aula.edificio?.geo?.lng;
@@ -1541,13 +1555,13 @@ export default function EmptyClassroomScreen() {
                                   style={[styles.navigationBtn, { borderColor: colors.primary, flexDirection: 'row', alignItems: 'center' }]}
                                   onPress={() => openMap(lat, lng, aula.descrizione)}
                                 >
-                                  <MaterialIcons name="near-me" size={12} color={colors.primary} style={{ marginRight: 4 }} />
                                   <Text style={[styles.navigationBtnText, { color: colors.primary }]}>{getTxt('oneClickGo')}</Text>
                                 </Pressable>
                               );
                             }
                             return null;
                           })()}
+                          </View>
                         </View>
                         {slots.length === 0 ? (
                           <Text style={[styles.noBookingText, { color: colors.textMuted }]}>{getTxt('noBookingText')}</Text>
@@ -1596,9 +1610,9 @@ export default function EmptyClassroomScreen() {
                               })}
                             </View>
                           )}
-                        </View>
+                        </Reanimated.View>
                       )}
-                    </View>
+                    </Reanimated.View>
                   );
                 })
               )}
@@ -2185,6 +2199,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   timelineTitle: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: 'bold',
   },

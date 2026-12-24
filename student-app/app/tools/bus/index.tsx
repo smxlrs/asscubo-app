@@ -16,10 +16,13 @@ import {
   Modal,
   PanResponder,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import ToolShareButton from '../../../components/ToolShareButton';
+import { shareLink } from '../../../lib/articleLinks';
+import { romeDay } from '../../../lib/romeTime';
 import { useTheme } from '../../../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons, MaterialIcons, Ionicons } from '@expo/vector-icons';
+import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebView } from 'react-native-webview';
 import * as Location from 'expo-location';
@@ -613,6 +616,7 @@ const getMapHtml = (isDark: boolean, localized: any) => `
 `;
 
 export default function BusBoardScreen() {
+  const { sharedStop, sharedLine, vehicle, time: sharedTime, date: sharedDate } = useLocalSearchParams<{ sharedStop?: string; sharedLine?: string; vehicle?: string; time?: string; date?: string }>();
   const { colors, isDark, language, t } = useTheme();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
   const mapSource = useMemo(() => ({ html: getMapHtml(isDark, localized) }), [isDark, localized]);
@@ -957,7 +961,7 @@ export default function BusBoardScreen() {
   }, [stopNameInput]);
 
   // Execute HelloBus arrival query (Parallel fetch for each line to maximize data density)
-  const executeQuery = async (code: string, name?: string, lineFilter = lineFilterInput) => {
+  const executeQuery = async (code: string, name?: string, lineFilter = lineFilterInput, sharedArrival?: { vehicle?: string; time?: string; date?: string }) => {
     if (!code.trim()) return;
     code = code.trim();
     const request = ++stopRequest.current;
@@ -1032,6 +1036,13 @@ export default function BusBoardScreen() {
       if (request !== stopRequest.current) return;
       setAllArrivals(finalArrivals);
       setArrivals(finalArrivals);
+      if (sharedArrival?.date === romeDay()) {
+        const matches = finalArrivals.filter(arrival =>
+          arrival.line.toUpperCase() === lineFilter.toUpperCase() &&
+          (sharedArrival.vehicle ? arrival.busNumber === sharedArrival.vehicle : arrival.time === sharedArrival.time)
+        );
+        if (matches.length === 1) setSelectedArrival(matches[0]);
+      }
       addToRecents(code, displayName);
     } catch (err: any) {
       if (request !== stopRequest.current) return;
@@ -1042,6 +1053,16 @@ export default function BusBoardScreen() {
       if (request === stopRequest.current) setQueryLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (sharedStop && /^\d{1,10}$/.test(sharedStop)) {
+      setActiveTab('search');
+      setStopCodeInput(sharedStop);
+      const line = sharedLine && /^[A-Za-z0-9-]{1,12}$/.test(sharedLine) ? sharedLine : '';
+      setLineFilterInput(line);
+      void executeQuery(sharedStop, undefined, line, line ? { vehicle, time: sharedTime, date: sharedDate } : undefined);
+    }
+  }, [sharedStop, sharedLine, vehicle, sharedTime, sharedDate]);
 
   const handleCloseCard = () => {
     stopRequest.current++;
@@ -1271,69 +1292,44 @@ export default function BusBoardScreen() {
 
   const isFavorite = activeStopCode ? favorites.some(f => f.code === activeStopCode) : false;
 
+  const renderStopHeader = (onToggle: () => void, onClose: () => void, expanded?: boolean) => (
+    <>
+      <View style={styles.stopHeaderInfo}>
+        <Pressable
+          onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityLabel={activeStopName || activeStopCode || undefined}
+          accessibilityState={expanded === undefined ? undefined : { expanded }}
+          hitSlop={{ top: 6, bottom: 4 }}
+        >
+          <MarqueeText style={[styles.activeStopName, { color: colors.textPrimary }]} text={activeStopName || ''} />
+        </Pressable>
+        <Text style={[styles.activeStopCode, { color: colors.textSecondary }]}>
+          {localized.stopCodeLabel}{activeStopCode}{activeStopZone ? ` · Zona ${activeStopZone}` : ''}
+        </Text>
+      </View>
+      <View style={styles.stopHeaderActions}>
+        <Pressable
+          style={styles.stopActionIcon}
+          onPress={isFavorite ? () => handleRemoveFavorite(activeStopCode!) : handleAddFavorite}
+        >
+          <MaterialIcons name={isFavorite ? 'star' : 'star-border'} size={22} color={isFavorite ? colors.primary : colors.textSecondary} />
+        </Pressable>
+        {activeStopCode && <ToolShareButton title={activeStopName || activeStopCode} url={shareLink('bus', activeStopCode)} />}
+        <Pressable style={styles.stopActionIcon} onPress={onClose}>
+          <MaterialIcons name="close" size={22} color={colors.textSecondary} />
+        </Pressable>
+      </View>
+    </>
+  );
+
   // Extract arrivals board rendering to prevent duplication
   const renderArrivalsBoard = (hideHeader = false) => {
     if (cardCollapsed && !hideHeader) {
       return (
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, marginTop: 4 }]}>
           <View style={[styles.resultHeader, { borderBottomWidth: 0, paddingBottom: 0, marginBottom: 0 }]}>
-            <View style={{ flex: 1 }}>
-              <MarqueeText style={[styles.activeStopName, { color: colors.textPrimary }]} text={activeStopName || ''} />
-              <Text style={[styles.activeStopCode, { color: colors.textSecondary }]}>
-                {localized.stopCodeLabel}{activeStopCode}{activeStopZone ? ` · Zona ${activeStopZone}` : ''}
-              </Text>
-            </View>
-
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              <Pressable
-                style={[
-                  styles.favIconBtn,
-                  { 
-                    borderColor: colors.border,
-                    backgroundColor: 'transparent',
-                    width: 38,
-                    height: 38,
-                  }
-                ]}
-                onPress={() => setCardCollapsed(false)}
-              >
-                <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.favIconBtn,
-                  { 
-                    borderColor: isFavorite ? colors.primary : colors.border,
-                    backgroundColor: isFavorite ? colors.primary + '15' : 'transparent',
-                    width: 38,
-                    height: 38,
-                  }
-                ]}
-                onPress={isFavorite ? () => handleRemoveFavorite(activeStopCode!) : handleAddFavorite}
-              >
-                <Ionicons 
-                  name={isFavorite ? "star" : "star-outline"} 
-                  size={20} 
-                  color={isFavorite ? colors.primary : colors.textSecondary} 
-                />
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.favIconBtn,
-                  { 
-                    borderColor: colors.border,
-                    backgroundColor: 'transparent',
-                    width: 38,
-                    height: 38,
-                  }
-                ]}
-                onPress={handleCloseCard}
-              >
-                <Ionicons name="close" size={20} color={colors.textSecondary} />
-              </Pressable>
-            </View>
+            {renderStopHeader(() => setCardCollapsed(false), handleCloseCard, false)}
           </View>
         </View>
       );
@@ -1343,63 +1339,7 @@ export default function BusBoardScreen() {
       <View style={hideHeader ? { paddingHorizontal: 4 } : [styles.card, { backgroundColor: colors.surface, borderColor: colors.border, marginTop: 4 }]}>
         {!hideHeader && (
           <View style={styles.resultHeader}>
-            <View style={{ flex: 1 }}>
-              <MarqueeText style={[styles.activeStopName, { color: colors.textPrimary }]} text={activeStopName || ''} />
-              <Text style={[styles.activeStopCode, { color: colors.textSecondary }]}>
-                {localized.stopCodeLabel}{activeStopCode}{activeStopZone ? ` · Zona ${activeStopZone}` : ''}
-              </Text>
-            </View>
-
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              <Pressable
-                style={[
-                  styles.favIconBtn,
-                  { 
-                    borderColor: colors.border,
-                    backgroundColor: 'transparent',
-                    width: 38,
-                    height: 38,
-                  }
-                ]}
-                onPress={() => setCardCollapsed(true)}
-              >
-                <Ionicons name="chevron-up" size={20} color={colors.textSecondary} />
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.favIconBtn,
-                  { 
-                    borderColor: isFavorite ? colors.primary : colors.border,
-                    backgroundColor: isFavorite ? colors.primary + '15' : 'transparent',
-                    width: 38,
-                    height: 38,
-                  }
-                ]}
-                onPress={isFavorite ? () => handleRemoveFavorite(activeStopCode!) : handleAddFavorite}
-              >
-                <Ionicons 
-                  name={isFavorite ? "star" : "star-outline"} 
-                  size={20} 
-                  color={isFavorite ? colors.primary : colors.textSecondary} 
-                />
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.favIconBtn,
-                  { 
-                    borderColor: colors.border,
-                    backgroundColor: 'transparent',
-                    width: 38,
-                    height: 38,
-                  }
-                ]}
-                onPress={handleCloseCard}
-              >
-                <Ionicons name="close" size={20} color={colors.textSecondary} />
-              </Pressable>
-            </View>
+            {renderStopHeader(() => setCardCollapsed(true), handleCloseCard, true)}
           </View>
         )}
 
@@ -1587,7 +1527,7 @@ export default function BusBoardScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable style={styles.backBtn} onPress={() => router.back()}>
+        <Pressable style={styles.backBtn} onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')}>
           <MaterialIcons name="arrow-back" size={24} color="#A31621" />
         </Pressable>
         <Text pointerEvents="none" style={[styles.headerTitle, { color: colors.textPrimary }]}>{localized.title}</Text>
@@ -1766,7 +1706,7 @@ export default function BusBoardScreen() {
                     <Pressable key={item.stop_code}
                       style={({ pressed }) => [styles.suggestionItem, { borderBottomColor: colors.border, backgroundColor: pressed ? (isDark ? 'rgba(255,255,255,0.06)' : '#F2F4F7') : 'transparent' }]}
                       onPress={() => { setStopCodeInput(item.stop_code); setStopNameInput(''); setSuggestions([]); executeQuery(item.stop_code, item.stop_name); }}>
-                      <Ionicons name="bus-outline" size={16} color={colors.primary} style={{ marginRight: 8 }} />
+                      <MaterialIcons name="directions-bus" size={16} color={colors.primary} style={{ marginRight: 8 }} />
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.suggestionName, { color: colors.textPrimary }]} numberOfLines={1}>{item.stop_name}</Text>
                         <Text style={{ fontSize: 11, color: colors.textMuted }}>{localized.stopCodeLabel}{item.stop_code} {item.lines ? `(${item.lines})` : ''}</Text>
@@ -1836,13 +1776,13 @@ export default function BusBoardScreen() {
                         style={styles.favMapLocBtn}
                         onPress={() => handleLocateOnMap(fav.code, fav.name)}
                       >
-                        <Ionicons name="map-outline" size={15} color={colors.primary} />
+                        <MaterialIcons name="map" size={15} color={colors.primary} />
                       </Pressable>
                       <Pressable
                         style={styles.favRemoveBtn}
                         onPress={() => handleRemoveFavorite(fav.code)}
                       >
-                        <Ionicons name="close" size={16} color={colors.error} />
+                        <MaterialIcons name="close" size={16} color={colors.error} />
                       </Pressable>
                     </View>
                   </Pressable>
@@ -1878,7 +1818,7 @@ export default function BusBoardScreen() {
           {/* Floating Guide Banner (only when no stop is selected) */}
           {!activeStopCode && (
             <View style={[styles.floatingMapGuide, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Ionicons name="information-circle-outline" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+              <MaterialIcons name="info-outline" size={16} color={colors.primary} style={{ marginRight: 6 }} />
               <Text style={[styles.floatingMapGuideText, { color: colors.textSecondary }]}>
                 {localized.mapGuide}
               </Text>
@@ -1923,40 +1863,7 @@ export default function BusBoardScreen() {
                 </Pressable>
                 
                 <View style={styles.sheetHeaderContent}>
-                  <View style={{ flex: 1, marginRight: 12 }}>
-                    <MarqueeText style={[styles.activeStopName, { color: colors.textPrimary }]} text={activeStopName || ''} />
-                    <Text style={[styles.activeStopCode, { color: colors.textSecondary }]}>
-                      {localized.stopCodeLabel}{activeStopCode}{activeStopZone ? ` · Zona ${activeStopZone}` : ''}
-                    </Text>
-                  </View>
-
-                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                    <Pressable
-                      style={[
-                        styles.favIconBtn,
-                        { 
-                          borderColor: isFavorite ? colors.primary : colors.border,
-                          backgroundColor: isFavorite ? colors.primary + '15' : 'transparent',
-                          width: 38,
-                          height: 38,
-                        }
-                      ]}
-                      onPress={isFavorite ? () => handleRemoveFavorite(activeStopCode!) : handleAddFavorite}
-                    >
-                      <Ionicons 
-                        name={isFavorite ? "star" : "star-outline"} 
-                        size={20} 
-                        color={isFavorite ? colors.primary : colors.textSecondary} 
-                      />
-                    </Pressable>
-                    
-                    <Pressable
-                      style={[styles.sheetCloseBtn, { borderColor: colors.border }]}
-                      onPress={closeBottomSheet}
-                    >
-                      <Ionicons name="close" size={20} color={colors.textSecondary} />
-                    </Pressable>
-                  </View>
+                  {renderStopHeader(toggleSheetState, closeBottomSheet)}
                 </View>
               </View>
 
@@ -2043,10 +1950,13 @@ export default function BusBoardScreen() {
             <View style={[styles.modalContent, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF', borderColor: colors.border }]}>
               {/* Modal Header */}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <Text style={[styles.modalTitle, { color: colors.textPrimary, marginBottom: 0 }]}>{localized.arrivalDetailTitle}</Text>
-                <Pressable onPress={() => setSelectedArrival(null)}>
-                  <Ionicons name="close" size={24} color={colors.textSecondary} />
-                </Pressable>
+                <Text style={[styles.modalTitle, { color: colors.textPrimary, marginBottom: 0, flex: 1, textAlign: 'left' }]}>{localized.arrivalDetailTitle}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  {activeStopCode && <ToolShareButton title={`${activeStopName || activeStopCode} · ${selectedArrival.line}`} url={`${shareLink('bus', activeStopCode, selectedArrival.line)}?${new URLSearchParams({ date: romeDay(), time: selectedArrival.time, ...(selectedArrival.busNumber ? { vehicle: selectedArrival.busNumber } : {}) })}`} />}
+                  <Pressable onPress={() => setSelectedArrival(null)} accessibilityRole="button" accessibilityLabel={({ zh: '关闭', 'zh-Hant': '關閉', en: 'Close', it: 'Chiudi' })[language]} style={{ width: 40, height: 40, justifyContent: 'center', alignItems: 'center' }}>
+                    <MaterialIcons name="close" size={24} color={colors.textSecondary} />
+                  </Pressable>
+                </View>
               </View>
 
               {/* Arrival details layout */}
@@ -2329,15 +2239,6 @@ const styles = StyleSheet.create({
   activeStopCode: {
     fontSize: 12,
     marginTop: 2,
-  },
-  favIconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(120,120,120,0.2)',
   },
   errorContainer: {
     alignItems: 'center',
@@ -2641,11 +2542,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 8,
   },
-  sheetCloseBtn: {
-    width: 38,
+  stopHeaderInfo: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 4,
+  },
+  stopHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  stopActionIcon: {
+    width: 34,
     height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },

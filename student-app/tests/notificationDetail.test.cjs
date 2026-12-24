@@ -8,17 +8,19 @@ const ts = require('typescript');
 test('manual notification puts its title in the top bar and starts the body with its publication date', () => {
   const article = { title: '手动发布的通知标题', content: '<p>实际正文</p><img src="https://example.invalid/image.jpg">', link: null, created_at: '2026-10-20T00:00:00Z' };
   let stateIndex = 0;
-  const opened = [], navigation = [], shared = [], stateUpdates = [];
+  const opened = [], navigation = [], shared = [], stateUpdates = [], animations = [];
   let canGoBack = false;
   const react = { createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
     useState: () => {
       const index = stateIndex++;
       return [[false, article, true, 0][index], value => stateUpdates.push([index, value])];
-    }, useRef: () => ({ current: null }), useEffect() {} };
+    }, useRef: initial => ({ current: initial }), useEffect() {}, useCallback: callback => callback };
   const modules = {
     react,
-    'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', StyleSheet: { create: x => x }, Linking: { openURL: async url => { opened.push(url); } }, Share: { share: async content => { shared.push(content); } } },
+    'react-native': { Platform: { OS: 'android' }, View: 'View', Text: 'Text', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', StyleSheet: { create: x => x }, Linking: { openURL: async url => { opened.push(url); } }, Share: { share: async content => { shared.push(content); } } },
     '@expo/vector-icons': { MaterialCommunityIcons: 'Icon' },
+    'expo-web-browser': {},
+    '../../lib/articleLinks': { getWebsitePostId: () => undefined },
     '../../lib/notificationContent': { notificationShareText: () => '实际正文' },
     'expo-router': { useLocalSearchParams: () => ({ id: 'notice-id' }), router: { canGoBack: () => canGoBack, back: () => navigation.push('back'), replace: route => navigation.push(route) } },
     '../../context/ThemeContext': { useTheme: () => ({ colors: {}, isDark: false, t: key => key, language: 'zh' }) },
@@ -26,6 +28,11 @@ test('manual notification puts its title in the top bar and starts the body with
     'react-native-webview': { WebView: 'WebView' },
     '../../lib/supabase': {}, '../../lib/websiteArticleReader': {},
     '../../lib/imageLoading': { imageLoadingMessages: { zh: { loading: '加载中', failed: '失败' } }, articleImageLoadingStyles: () => '', articleImageLoadingScript: 'imageLoading();' },
+  };
+  modules['react-native'].Animated = {
+    View: 'AnimatedView',
+    Value: class { interpolate() {} },
+    timing: (_value, config) => ({ start: complete => animations.push({ config, complete }) }),
   };
   const context = { exports: {}, require: name => { assert.ok(name in modules, name); return modules[name]; }, Date, console };
   const file = path.join(__dirname, '../app/article/[id].tsx');
@@ -54,6 +61,14 @@ test('manual notification puts its title in the top bar and starts the body with
   webview.props.onOpenWindow({ nativeEvent: { targetUrl: 'tel:+39000000' } });
   assert.deepEqual(opened, ['https://example.invalid', 'mailto:info@example.invalid', 'tel:+39000000']);
   const menuItem = label => nodes.find(node => node.type === 'Pressable' && node.children.some(child => child?.children?.includes(label)));
+  const panel = nodes.find(node => node.type === 'AnimatedView');
+  assert.deepEqual(Array.from(panel.children, item => item.children[1].children[0]), ['分享', '刷新', '在浏览器中打开']);
+  const backdrop = nodes.find(node => node.type === 'Pressable' && node.props.accessible === false);
+  backdrop.props.onPress();
+  assert.equal(animations.at(-1).config.toValue, 0);
+  assert.equal(stateUpdates.length, 0);
+  animations.at(-1).complete({ finished: true });
+  assert.deepEqual(stateUpdates.at(-1), [2, false]);
   assert.equal(menuItem('在浏览器中打开').props.disabled, true);
   menuItem('分享').props.onPress();
   assert.equal(shared[0].message, article.title + '\n\n实际正文');

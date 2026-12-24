@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { appAlert } from '../../../lib/appAlert';
+import { shareTool } from '../../../components/ToolShareButton';
+import { shareLink } from '../../../lib/articleLinks';
 import { getTperServiceAlerts, TperServiceAlert, translateItalianNotice } from '../../../lib/tperAlertsService';
 
 const COPY = {
@@ -34,8 +36,15 @@ function dateLabel(value: string | null, language: string) {
 
 export default function BusServiceAlertsScreen() {
   const { colors, language } = useTheme();
-  const params = useLocalSearchParams<{ line?: string }>();
+  const params = useLocalSearchParams<{ line?: string; sharedAlert?: string }>();
   const copy = COPY[language] || COPY.en;
+  const shareCopy = {
+    zh: { source: '打开原公告', share: '分享', expired: '该公告已失效或不存在。' },
+    'zh-Hant': { source: '開啟原公告', share: '分享', expired: '該公告已失效或不存在。' },
+    en: { source: 'Open notice', share: 'Share', expired: 'This notice has expired or is no longer available.' },
+    it: { source: 'Apri avviso', share: 'Condividi', expired: 'L’avviso è scaduto o non è più disponibile.' },
+  }[language];
+  const handledShare = useRef<string | null>(null);
   const [alerts, setAlerts] = useState<TperServiceAlert[]>([]);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -96,6 +105,15 @@ export default function BusServiceAlertsScreen() {
     setTranslationError(false);
   };
 
+  useEffect(() => {
+    const id = params.sharedAlert;
+    if (!id || !available || loading || handledShare.current === id) return;
+    handledShare.current = id;
+    const notice = alerts.find(alert => alert.id === id);
+    if (notice) openNotice(notice);
+    else appAlert.alert(copy.details, shareCopy.expired);
+  }, [params.sharedAlert, available, loading, alerts, copy.details, shareCopy.expired]);
+
   const toggleTranslation = async () => {
     if (!selected) return;
     if (translated) {
@@ -117,7 +135,7 @@ export default function BusServiceAlertsScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.headerButton} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+        <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')} style={styles.headerButton} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
           <MaterialIcons name="arrow-back" size={24} color="#A31621" />
         </Pressable>
         <View style={styles.titleBlock}>
@@ -185,10 +203,16 @@ export default function BusServiceAlertsScreen() {
                 {translating ? <ActivityIndicator size="small" color="#fff" /> : <MaterialIcons name={showTranslation ? 'language' : 'translate'} size={18} color="#fff" />}
                 <Text style={styles.primaryButtonText}>{translating ? copy.translating : showTranslation ? copy.showOriginal : copy.translate}</Text>
               </Pressable>
-              <Pressable onPress={() => { void Linking.openURL(selected.source_url).catch(() => appAlert.alert(copy.details, copy.openSourceFailed)); }} style={[styles.secondaryButton, { borderColor: colors.border }]}>
-                <MaterialIcons name="open-in-new" size={17} color={colors.primary} />
-                <Text style={[styles.secondaryButtonText, { color: colors.primary }]}>{copy.openSource}</Text>
-              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable onPress={() => { void Linking.openURL(selected.source_url).catch(() => appAlert.alert(copy.details, copy.openSourceFailed)); }} style={[styles.secondaryButton, { flex: 1, borderColor: colors.border }]}>
+                  <MaterialIcons name="open-in-new" size={17} color={colors.primary} />
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.secondaryButtonText, { color: colors.primary }]}>{shareCopy.source}</Text>
+                </Pressable>
+                <Pressable onPress={() => shareTool(selected.title, shareLink('bus', 'alert', selected.id), language)} style={[styles.secondaryButton, { flex: 1, borderColor: colors.border }]}>
+                  <MaterialIcons name="share" size={17} color={colors.primary} />
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.secondaryButtonText, { color: colors.primary }]}>{shareCopy.share}</Text>
+                </Pressable>
+              </View>
             </ScrollView> : null}
           </SafeAreaView>
         </View>

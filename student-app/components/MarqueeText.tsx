@@ -78,6 +78,7 @@ export const MarqueeText: React.FC<MarqueeTextProps> = ({ text, style }) => {
         style={{
           transform: [{ translateX: scrollAnim }],
           width: textWidth > 0 ? textWidth : '100%',
+          alignSelf: StyleSheet.flatten(style)?.textAlign === 'center' && textWidth <= containerWidth ? 'center' : 'flex-start',
         }}
       >
         <Text style={style} numberOfLines={1}>

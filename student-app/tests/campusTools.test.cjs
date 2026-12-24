@@ -140,6 +140,22 @@ test('native bridge validates source and request ID, cleans up on success, and i
   assert.equal((await request).bookings.length, 0); assert.equal(h.timers.size, 0); assert.equal(h.render().browser, null);
 });
 
+test('hidden classroom verification blocks external navigation and popups without handing URLs to the system browser', async () => {
+  const h = browserHookHarness();
+  const request = h.render().loadInBrowser(payload);
+  const web = h.webview();
+  assert.deepEqual(Array.from(web.props.originWhitelist), ['*']);
+  assert.equal(web.props.javaScriptCanOpenWindowsAutomatically, false);
+  assert.equal(web.props.onShouldStartLoadWithRequest({ url: service.CLASSROOM_ORIGIN + '/' }), true);
+  assert.equal(web.props.onShouldStartLoadWithRequest({ url: 'about:blank' }), true);
+  for (const url of ['https://unibo.it/', 'https://unibo.prod.up.cineca.it.example/', 'intent://example', 'union-app://article/wp-5734']) {
+    assert.equal(web.props.onShouldStartLoadWithRequest({ url }), false);
+    assert.equal(web.props.onOpenWindow({ nativeEvent: { targetUrl: url } }), undefined);
+  }
+  web.props.onMessage({ nativeEvent: { url: service.CLASSROOM_ORIGIN, data: JSON.stringify({ id: web.props.key, classrooms: [], bookings: [] }) } });
+  assert.equal((await request).classrooms.length, 0);
+});
+
 test('native verification has a deadline and cancels pending work on replacement or unmount', async () => {
   const h = browserHookHarness(); const first = h.render().loadInBrowser(payload);
   const second = h.render().loadInBrowser(payload);

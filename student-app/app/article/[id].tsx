@@ -1,9 +1,10 @@
 import { isWebsiteArticleUrl, websiteArticleReaderScript } from '../../lib/websiteArticleReader';
 import { articleImageLoadingScript, articleImageLoadingStyles, imageLoadingMessages } from '../../lib/imageLoading';
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ActivityIndicator, Linking, Share, BackHandler } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, View, Text, StyleSheet, Pressable, ActivityIndicator, Linking, Share, BackHandler } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { notificationShareText } from '../../lib/notificationContent';
+import { getWebsitePostId, shareLink } from '../../lib/articleLinks';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -88,15 +89,30 @@ export default function ArticleDetailScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [revision, setRevision] = useState(0);
   const webView = useRef<WebView>(null);
+  const menuProgress = useRef(new Animated.Value(0)).current;
+
+  const closeMenu = useCallback(() => {
+    if (!menuOpen) return;
+    Animated.timing(menuProgress, { toValue: 0, duration: 130, useNativeDriver: true })
+      .start(({ finished }) => { if (finished) setMenuOpen(false); });
+  }, [menuOpen, menuProgress]);
+
+  const openMenu = () => {
+    menuProgress.setValue(0);
+    setMenuOpen(true);
+    Animated.timing(menuProgress, { toValue: 1, duration: 170, useNativeDriver: true }).start();
+  };
+
+  useEffect(() => () => menuProgress.stopAnimation(), [menuProgress]);
 
   useEffect(() => {
     if (!menuOpen) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setMenuOpen(false);
+      closeMenu();
       return true;
     });
     return () => subscription.remove();
-  }, [menuOpen]);
+  }, [menuOpen, closeMenu]);
 
   useEffect(() => {
     let active = true;
@@ -119,17 +135,18 @@ export default function ArticleDetailScreen() {
       }
 
       try {
+        const postId = /^wp-([1-9]\d{0,14})$/.exec(id)?.[1];
         const { data, error } = await supabase
           .from('articles')
           .select('*')
-          .eq('id', id)
+          .eq(postId ? 'wordpress_post_id' : 'id', postId ?? id)
           .eq('is_published', true)
           .maybeSingle();
 
         if (!active) return;
         if (data) {
           setArticle(data as ArticleData);
-        } else {
+        } else if (!postId) {
           // 如果 articles 表找不到，退一步去 notifications 表查找
           const { data: notifData, error: notifError } = await supabase
             .from('notifications')
@@ -164,33 +181,33 @@ export default function ArticleDetailScreen() {
 
   const hasWebLink = !!article?.link && /^https?:\/\//i.test(article.link);
   const refresh = () => {
-    setMenuOpen(false);
+    closeMenu();
     if (article?.link && webView.current) webView.current.reload();
     else setRevision(value => value + 1);
   };
   const share = () => {
-    setMenuOpen(false);
+    closeMenu();
     if (!article) return;
-    const message = [article.title, hasWebLink ? article.link : notificationShareText(article.content)].filter(Boolean).join('\n\n');
+    const postId = article.link && getWebsitePostId(article.link);
+    const message = [article.title, postId ? shareLink('article', postId) : hasWebLink ? article.link : notificationShareText(article.content)].filter(Boolean).join('\n\n');
     void Share.share({ title: article.title, message }).catch(() => console.warn('Could not share article'));
   };
 
   const menuButton = (
-    <Pressable style={styles.moreButton} accessibilityRole="button" accessibilityLabel={localized.more} onPress={() => setMenuOpen(value => !value)}>
+    <Pressable style={styles.moreButton} accessibilityRole="button" accessibilityLabel={localized.more} accessibilityState={{ expanded: menuOpen }} onPress={menuOpen ? closeMenu : openMenu}>
       <MaterialCommunityIcons name="dots-horizontal" size={25} color={colors.primaryLight} />
     </Pressable>
   );
   const menu = menuOpen && (
     <View style={styles.menuOverlay}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)} />
-      <View style={[styles.menu, { top: insets.top + 56, backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Pressable style={styles.menuItem} accessibilityRole="button" disabled={!hasWebLink} onPress={() => {
-          setMenuOpen(false);
-          if (article?.link) openExternalLink(article.link);
-        }}>
-          <MaterialCommunityIcons name="open-in-new" size={20} color={hasWebLink ? colors.primaryLight : colors.textMuted} />
-          <Text style={{ color: hasWebLink ? colors.textPrimary : colors.textMuted }}>{localized.browser}</Text>
-        </Pressable>
+      <Pressable style={StyleSheet.absoluteFill} onPress={closeMenu} accessible={false} />
+      <Animated.View style={[styles.menu, {
+        top: insets.top + 56,
+        backgroundColor: colors.surface,
+        borderColor: colors.border,
+        opacity: menuProgress,
+        transform: [{ translateY: menuProgress.interpolate({ inputRange: [0, 1], outputRange: [-6, 0] }) }],
+      }]}>
         <Pressable style={styles.menuItem} accessibilityRole="button" onPress={share}>
           <MaterialCommunityIcons name="share-variant-outline" size={20} color={colors.primaryLight} />
           <Text style={{ color: colors.textPrimary }}>{localized.share}</Text>
@@ -199,7 +216,14 @@ export default function ArticleDetailScreen() {
           <MaterialCommunityIcons name="refresh" size={20} color={colors.primaryLight} />
           <Text style={{ color: colors.textPrimary }}>{localized.refresh}</Text>
         </Pressable>
-      </View>
+        <Pressable style={styles.menuItem} accessibilityRole="button" disabled={!hasWebLink} onPress={() => {
+          closeMenu();
+          if (article?.link) openExternalLink(article.link);
+        }}>
+          <MaterialCommunityIcons name="open-in-new" size={20} color={hasWebLink ? colors.primaryLight : colors.textMuted} />
+          <Text style={{ color: hasWebLink ? colors.textPrimary : colors.textMuted }}>{localized.browser}</Text>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 

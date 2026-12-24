@@ -1,7 +1,9 @@
 import { networkErrorText } from '../../../lib/networkMessages';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, Linking, FlatList, RefreshControl, Animated, TextInput, Modal, Platform } from 'react-native';
-import { router, useNavigation } from 'expo-router';
+import { router, useNavigation, useLocalSearchParams } from 'expo-router';
+import ToolShareButton from '../../../components/ToolShareButton';
+import { shareLink } from '../../../lib/articleLinks';
 import { useTheme } from '../../../context/ThemeContext';
 import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { STUDY_ROOMS, loadStudyRoomStatuses, StudyRoom, StudyRoomStatus } from '../../../lib/studyroom';
@@ -129,6 +131,7 @@ const LOCALIZED = {
 };
 
 export default function StudyRoomsScreen() {
+  const { sharedRoom } = useLocalSearchParams<{ sharedRoom?: string }>();
   const { colors, t, language } = useTheme();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
   const navigation = useNavigation();
@@ -226,6 +229,7 @@ export default function StudyRoomsScreen() {
   }, [rooms, favorites]);
 
   const filteredRooms = useMemo(() => {
+    if (sharedRoom) return sortedRooms.filter(room => room.id === sharedRoom);
     let result = [...sortedRooms];
 
     // 1. Campus filter
@@ -253,7 +257,7 @@ export default function StudyRoomsScreen() {
     }
 
     return result;
-  }, [sortedRooms, selectedCampus, filterBooking, filterOpen, searchQuery]);
+  }, [sortedRooms, selectedCampus, filterBooking, filterOpen, searchQuery, sharedRoom]);
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastFade = useRef(new Animated.Value(0)).current;
@@ -396,7 +400,7 @@ export default function StudyRoomsScreen() {
             </View>
           ) : (
             <>
-              <Pressable style={styles.backButton} onPress={() => router.back()}>
+              <Pressable style={styles.backButton} onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')}>
                 <MaterialIcons name="arrow-back" size={24} color="#A31621" />
               </Pressable>
               <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{localized.title}</Text>
@@ -407,6 +411,11 @@ export default function StudyRoomsScreen() {
           )}
         </View>
 
+        {sharedRoom && (
+          <Pressable style={{ padding: 12, alignItems: 'center' }} onPress={() => router.setParams({ sharedRoom: '' })}>
+            <Text style={{ color: colors.primary }}>{({ zh: '显示全部自习室', 'zh-Hant': '顯示全部自習室', en: 'Show all study rooms', it: 'Mostra tutte le sale studio' })[language]}</Text>
+          </Pressable>
+        )}
         {/* Disclaimer Banner */}
         <View style={[styles.disclaimerBanner, { backgroundColor: colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
           <Text style={[styles.disclaimerText, { color: colors.textSecondary }]}>
@@ -501,6 +510,7 @@ export default function StudyRoomsScreen() {
                       {language === 'zh' || language === 'zh-Hant' ? item.nameIt : item.nameCn}
                     </Text>
                   </View>
+                  <View style={{ alignItems: 'flex-end', gap: 6 }}>
                   <View style={[
                     styles.statusTag, 
                     { backgroundColor: status?.isOpen == null ? colors.surfaceElevated : status.isOpen ? '#10B9811A' : '#EF44441A' }
@@ -511,6 +521,8 @@ export default function StudyRoomsScreen() {
                     ]}>
                       {status.isOpen === null ? networkErrorText('requestErrorNoData', language) : status.isOpen ? localized.openNow : localized.closed}
                     </Text>}
+                  </View>
+                  <ToolShareButton filled title={item.nameIt} url={shareLink('studyroom', item.id)} />
                   </View>
                 </View>
 

@@ -121,7 +121,7 @@ function handler(name, globals, file = 'app/tools/train/train-status.tsx') {
     ts.forEachChild(node, visit);
   }
   visit(tree); assert.ok(found);
-  return load('export const ' + found.getText(tree), {}, { boardMode: undefined, boardPlatform: undefined, boardActualPlatform: undefined, ...globals })[name];
+  return load('export const ' + found.getText(tree), {}, { shared: undefined, boardMode: undefined, boardPlatform: undefined, boardActualPlatform: undefined, ...globals })[name];
 }
 test('actual detail screen reaches future Italo timetable when live search is empty', async () => {
   let shown, error, fallback = 0;

@@ -18,6 +18,9 @@ import {
   Platform
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
+import { shareTool } from '../../../components/ToolShareButton';
+import TrainDetailMenu from '../../../components/TrainDetailMenu';
+import { shareLink } from '../../../lib/articleLinks';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -253,7 +256,8 @@ export default function TrainStatusScreen() {
   const { colors, language, isDark } = useTheme();
 
   // Route query params
-  const { trainNumber, departureStationID, timestamp, origin, destination, scheduledTime, category, boardMode, boardPlatform, boardActualPlatform } = useLocalSearchParams<{
+  const { trainNumber, departureStationID, timestamp, origin, destination, scheduledTime, category, boardMode, boardPlatform, boardActualPlatform, shared } = useLocalSearchParams<{
+    shared?: string;
     trainNumber: string;
     departureStationID: string;
     timestamp: string;
@@ -493,7 +497,7 @@ export default function TrainStatusScreen() {
         if (!resolvedStationID) throw error;
         console.warn('[Train] Run search unavailable; requesting known run directly', error);
       }
-      if (matches && matches.length > 0) {
+      if (matches && matches.length > 0 && shared !== '1') {
         // Filter matches to only keep those matching resolvedStationID (if present)
         const cleanStationId = (id: string) => String(id || '').trim().toUpperCase().replace(/^S/i, '').replace(/^0+/, '');
         const targetStation = cleanStationId(resolvedStationID);
@@ -569,7 +573,7 @@ export default function TrainStatusScreen() {
       }
       
       // Fallback
-      if (!data && operator !== 'italo') {
+      if (!data && operator !== 'italo' && shared !== '1') {
         console.log(`Query for train ${trainNumber} failed. Trying generic match fallback...`);
         const fallbackMatches = await searchTrain(trainNumber, operator);
         if (fallbackMatches && fallbackMatches.length > 0) {
@@ -700,15 +704,11 @@ export default function TrainStatusScreen() {
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')} style={styles.backButton}>
             <MaterialIcons name="arrow-back" size={24} color="#A31621" />
           </Pressable>
           <Text style={[styles.title, { color: colors.textPrimary }]}>{t('title')}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable onPress={handleRefresh} style={styles.backButton}>
-              <MaterialIcons name="refresh" size={24} color={colors.textPrimary} />
-            </Pressable>
-          </View>
+          <TrainDetailMenu starred={false} onRefresh={handleRefresh} refreshing={loading || refreshing} />
         </View>
 
         {errorMsg ? (
@@ -817,24 +817,13 @@ export default function TrainStatusScreen() {
       <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')} style={styles.backButton}>
             <MaterialIcons name="arrow-back" size={24} color="#A31621" />
           </Pressable>
           <Text style={[styles.title, { color: colors.textPrimary }]}>{t('title')}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {status && (
-              <Pressable onPress={toggleStar} style={styles.backButton}>
-                <MaterialIcons
-                  name={isStarred ? "star" : "star-border"}
-                  size={24}
-                  color={isStarred ? colors.primary : colors.textPrimary}
-                />
-              </Pressable>
-            )}
-            <Pressable onPress={handleRefresh} style={styles.backButton}>
-              <MaterialIcons name="refresh" size={24} color={colors.textPrimary} />
-            </Pressable>
-          </View>
+          <TrainDetailMenu starred={isStarred} onFavorite={toggleStar}
+            onShare={/^\d{13}$/.test(activeTimestamp) && activeStationID ? () => shareTool(`${status.number} · ${status.origin} – ${status.destination}`, shareLink('train', String(status.number), activeStationID, activeTimestamp), language) : undefined}
+            onRefresh={handleRefresh} refreshing={refreshing} />
         </View>
 
         <View style={{ paddingHorizontal: 16 }}>
@@ -1282,9 +1271,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   backButton: {
+    width: 40,
     padding: 8,
   },
   title: {
+    flex: 1,
+    textAlign: 'center',
     fontSize: 18,
     fontWeight: 'bold',
   },

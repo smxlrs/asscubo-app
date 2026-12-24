@@ -36,7 +36,11 @@ export function useClassroomBrowser() {
   const browser = request ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }}>
     <WebView ref={webView} key={request.id} source={{ uri: CLASSROOM_ORIGIN + '/' }} javaScriptEnabled
-      originWhitelist={[CLASSROOM_ORIGIN]}
+      // The WebView library sends URLs outside originWhitelist to Linking.openURL
+      // before calling our navigation callback. Route every URL to the strict guard instead.
+      originWhitelist={['*']}
+      javaScriptCanOpenWindowsAutomatically={false}
+      onOpenWindow={() => undefined}
       injectedJavaScriptBeforeContentLoaded={classroomBrowserScript(request.id, request.payload)}
       injectedJavaScript={classroomBrowserScript(request.id, request.payload)}
       onLoadProgress={event => {
