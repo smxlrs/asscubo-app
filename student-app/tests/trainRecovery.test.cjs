@@ -121,14 +121,14 @@ function handler(name, globals, file = 'app/tools/train/train-status.tsx') {
     ts.forEachChild(node, visit);
   }
   visit(tree); assert.ok(found);
-  return load('export const ' + found.getText(tree), {}, { shared: undefined, boardMode: undefined, boardPlatform: undefined, boardActualPlatform: undefined, ...globals })[name];
+  return load('export const ' + found.getText(tree), {}, { requestIdRef: { current: 0 }, shared: undefined, boardMode: undefined, boardPlatform: undefined, boardActualPlatform: undefined, ...globals })[name];
 }
 test('actual detail screen reaches future Italo timetable when live search is empty', async () => {
   let shown, error, fallback = 0;
   const data = { number: '8944', stops: [], origin: 'Bologna', destination: 'Roma' };
   const run = handler('fetchData', {
     trainNumber: '8944', activeStationID: 'ITALO', activeTimestamp: '1792323000000', departureStationID: 'ITALO',
-    category: 'NTV', origin: 'Bologna', destination: 'Roma', scheduledTime: '1792323000000', isFetchingRef: { current: false },
+    category: 'NTV', origin: 'Bologna', destination: 'Roma', scheduledTime: '1792323000000',
     searchTrain: async (num, operator) => { assert.equal(operator, 'italo'); return []; },
     getTrainStatus: async () => null,
     getFutureItaloTrainSchedule: async () => { fallback++; return data; },
@@ -159,7 +159,7 @@ test('actual detail screen still opens a known run when autocomplete is unavaila
   const data = { number: '9406', stops: [], origin: 'Napoli', destination: 'Milano' };
   const run = handler('fetchData', {
     trainNumber: '9406', activeStationID: 'S09218', activeTimestamp: '1792323000000', departureStationID: 'S09218',
-    category: 'FR', isFetchingRef: { current: false },
+    category: 'FR',
     searchTrain: async (num, operator) => { assert.equal(operator, 'trenitalia'); throw new network.NetworkError('http', 'denied', 403); },
     getTrainStatus: async (station, num, timestamp) => {
       queried++; assert.equal(station,'S09218'); assert.equal(num,'9406'); assert.equal(timestamp,'1792323000000'); return data;
@@ -301,11 +301,50 @@ test('partial detail screen keeps the selected board date and direction', async 
   let shown,called;
   const stamp=String(Date.now());const data={detailLevel:'station-board',number:'8910',stops:[],origin:'Salerno',destination:'Bologna',scheduledDepartureTime:0};
   const run=handler('fetchData',{
-    trainNumber:'8910',activeStationID:'ITALO',activeTimestamp:stamp,departureStationID:'ITALO',category:'NTV',origin:'Salerno',destination:'Bologna',scheduledTime:stamp,boardMode:'arrivals',boardPlatform:'17',isFetchingRef:{current:false},
+    trainNumber:'8910',activeStationID:'ITALO',activeTimestamp:stamp,departureStationID:'ITALO',category:'NTV',origin:'Salerno',destination:'Bologna',scheduledTime:stamp,boardMode:'arrivals',boardPlatform:'17',
     searchTrain:async()=>[],getTrainStatus:async()=>null,getFutureItaloTrainSchedule:async(...args)=>{called=args;return data;},
     getRomeDateKey:val=>String(val),updateRecentTrainInHistory:async()=>{},getTrainAlerts:async()=>({alerts:[],available:false}),
     setLoading(){},setRefreshing(){},setAlerts(){},setAlertServiceAvailable(){},setErrorMsg(){},setStatus:d=>{shown=d;},networkErrorKey:network.networkErrorKey,
   });await run();assert.equal(shown,data);assert.equal(called[4],'arrivals');assert.equal(called[5].scheduledPlatform,'17');
+});
+
+test('complete shared run skips search and late results cannot change the newer train or date', async () => {
+  const requestIdRef = { current: 0 };
+  const calls = [], shown = [], history = [], errors = [], loading = [];
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const first = { number: '9406', scheduledDepartureTime: 1792323000000, stops: [] };
+  const second = { number: '8944', scheduledDepartureTime: 1792409400000, stops: [] };
+  const common = {
+    requestIdRef, shared: '1', category: undefined,
+    searchTrain: () => assert.fail('an identified shared run must not search autocomplete'),
+    getRomeDateKey: value => String(value),
+    getTrainAlerts: async () => ({ alerts: [], available: true }),
+    updateRecentTrainInHistory: async data => { history.push(data.number); },
+    setStatus: data => { shown.push(data?.number); },
+    setErrorMsg: value => { errors.push(value); },
+    setLoading: value => { loading.push(value); },
+    setRefreshing() {}, setAlerts() {}, setAlertServiceAvailable() {},
+    networkErrorKey: network.networkErrorKey,
+  };
+  function fetchRun(data, station, result) {
+    return handler('fetchData', {
+      ...common, trainNumber: data.number, activeStationID: station, activeTimestamp: String(data.scheduledDepartureTime),
+      getTrainStatus: (...args) => { calls.push(args); return result; },
+    })();
+  }
+  const older = fetchRun(first, 'S09218', pending);
+  await fetchRun(second, 'ITALO', second);
+  release(first);
+  await older;
+  assert.deepEqual(calls, [
+    ['S09218', first.number, String(first.scheduledDepartureTime)],
+    ['ITALO', second.number, String(second.scheduledDepartureTime)],
+  ]);
+  assert.deepEqual(shown, [second.number]);
+  assert.deepEqual(history, [second.number]);
+  assert.deepEqual(errors, ['', '']);
+  assert.deepEqual(loading, [true, true, false]);
 });
 
 test('late board requests and their background platform results cannot overwrite a newer refresh', async () => {

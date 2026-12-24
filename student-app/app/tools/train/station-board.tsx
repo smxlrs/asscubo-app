@@ -25,6 +25,7 @@ import { appAlert as Alert } from '../../../lib/appAlert';
 import { useTheme, Language } from '../../../context/ThemeContext';
 import {
   getStationBoard,
+  getCleanStationName,
   searchTrain,
   getOperatorInfo,
   getTrainStatus,
@@ -198,18 +199,24 @@ export default function StationBoardScreen() {
   const { colors, language } = useTheme();
   
   // Local params
-  const { stationID, stationName, mode } = useLocalSearchParams<{
+  const { stationID, stationName: routeStationName, mode, linkVisit } = useLocalSearchParams<{
     stationID: string;
-    stationName: string;
-    mode: 'departures' | 'arrivals';
+    stationName?: string;
+    mode?: 'departures' | 'arrivals';
+    linkVisit?: string;
   }>();
+  const label = routeStationName?.trim();
+  const stationName = label && label.toUpperCase() !== stationID?.toUpperCase()
+    ? label
+    : getCleanStationName('', stationID) || stationID;
+  const requestedMode = mode === 'arrivals' ? 'arrivals' : 'departures';
 
   // Localizer
   const t = (key: string) => {
     return LOCALIZED[language]?.[key] || LOCALIZED['en']?.[key] || key;
   };
 
-  const [boardMode, setBoardMode] = useState<'departures' | 'arrivals'>(mode || 'departures');
+  const [boardMode, setBoardMode] = useState<'departures' | 'arrivals'>(requestedMode);
   const [departures, setDepartures] = useState<VtBoardEntry[]>([]);
   const [arrivals, setArrivals] = useState<VtBoardEntry[]>([]);
   const [loadingDep, setLoadingDep] = useState(true);
@@ -267,7 +274,8 @@ export default function StationBoardScreen() {
   }, []);
 
   const scrollViewRef = useRef<any>(null);
-  const scrollX = useRef(new Animated.Value(mode === 'arrivals' ? width : 0)).current;
+  const initialOffset = useRef({ x: requestedMode === 'arrivals' ? width : 0, y: 0 }).current;
+  const scrollX = useRef(new Animated.Value(initialOffset.x)).current;
 
   const translateX = scrollX.interpolate({
     inputRange: [0, width],
@@ -299,13 +307,15 @@ export default function StationBoardScreen() {
   }, [stationID]);
 
   useEffect(() => {
-    if (mode === 'arrivals') {
-      setBoardMode('arrivals');
-      setTimeout(() => {
-        scrollViewRef.current?.scrollTo({ x: width, animated: false });
-      }, 100);
-    }
-  }, [mode]);
+    const x = requestedMode === 'arrivals' ? width : 0;
+    setBoardMode(requestedMode);
+    const timer = setTimeout(() => {
+      scrollViewRef.current?.scrollTo({ x, animated: false });
+      scrollX.setValue(x);
+      setBoardMode(requestedMode);
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [stationID, requestedMode, linkVisit, scrollX]);
 
   const checkStarredStatus = async () => {
     if (!stationID) return;
@@ -809,7 +819,7 @@ export default function StationBoardScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{ width: width * 2 }}
         scrollEventThrottle={16}
-        contentOffset={{ x: mode === 'arrivals' ? width : 0, y: 0 }}
+        contentOffset={initialOffset}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { x: scrollX } } }],
           {

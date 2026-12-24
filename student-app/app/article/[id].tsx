@@ -23,6 +23,7 @@ const LOCALIZED = {
   zh: {
     articleDetails: '文章详情',
     articleNotFound: '文章不存在或已被删除',
+    websiteArticleUnavailable: '这篇文章无法在 App 内查看',
     publishDate: '发布日期：',
     details: '详情',
     more: '更多选项',
@@ -33,6 +34,7 @@ const LOCALIZED = {
   'zh-Hant': {
     articleDetails: '文章詳情',
     articleNotFound: '文章不存在或已被刪除',
+    websiteArticleUnavailable: '這篇文章無法在 App 內查看',
     publishDate: '發布日期：',
     details: '詳情',
     more: '更多選項',
@@ -43,6 +45,7 @@ const LOCALIZED = {
   en: {
     articleDetails: 'Article Details',
     articleNotFound: 'Article does not exist or has been deleted',
+    websiteArticleUnavailable: 'This article is unavailable in the app',
     publishDate: 'Published: ',
     details: 'Details',
     more: 'More options',
@@ -53,6 +56,7 @@ const LOCALIZED = {
   it: {
     articleDetails: 'Dettagli Articolo',
     articleNotFound: 'L\'articolo non esiste o è stato eliminato',
+    websiteArticleUnavailable: 'Questo articolo non è disponibile nell’app',
     publishDate: 'Data di pubblicazione: ',
     details: 'Dettagli',
     more: 'Altre opzioni',
@@ -81,6 +85,7 @@ function openExternalLink(url: string) {
 export default function ArticleDetailScreen() {
   const { colors, isDark, t, language } = useTheme();
   const { id, url, title: queryTitle } = useLocalSearchParams<{ id: string; url?: string; title?: string }>();
+  const wordpressPostId = /^wp-([1-9]\d{0,14})$/.exec(id)?.[1];
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
   const insets = useSafeAreaInsets();
   
@@ -135,18 +140,17 @@ export default function ArticleDetailScreen() {
       }
 
       try {
-        const postId = /^wp-([1-9]\d{0,14})$/.exec(id)?.[1];
         const { data, error } = await supabase
           .from('articles')
           .select('*')
-          .eq(postId ? 'wordpress_post_id' : 'id', postId ?? id)
+          .eq(wordpressPostId ? 'wordpress_post_id' : 'id', wordpressPostId ?? id)
           .eq('is_published', true)
           .maybeSingle();
 
         if (!active) return;
         if (data) {
           setArticle(data as ArticleData);
-        } else if (!postId) {
+        } else if (!wordpressPostId) {
           // 如果 articles 表找不到，退一步去 notifications 表查找
           const { data: notifData, error: notifError } = await supabase
             .from('notifications')
@@ -177,7 +181,7 @@ export default function ArticleDetailScreen() {
 
     loadArticle();
     return () => { active = false; };
-  }, [id, url, queryTitle, language, revision]);
+  }, [id, url, queryTitle, language, revision, wordpressPostId]);
 
   const hasWebLink = !!article?.link && /^https?:\/\//i.test(article.link);
   const refresh = () => {
@@ -238,7 +242,18 @@ export default function ArticleDetailScreen() {
   if (!article) {
     return (
       <SafeAreaView style={[styles.container, styles.center, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-        <Text style={{ color: colors.textSecondary }}>{localized.articleNotFound}</Text>
+        <Text style={{ color: colors.textSecondary }}>
+          {wordpressPostId ? localized.websiteArticleUnavailable : localized.articleNotFound}
+        </Text>
+        {wordpressPostId && (
+          <Pressable
+            style={[styles.backTextButton, { backgroundColor: colors.primary }]}
+            accessibilityRole="button"
+            onPress={() => openExternalLink(`https://asscubo.it/archives/${wordpressPostId}`)}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>{localized.browser}</Text>
+          </Pressable>
+        )}
         <Pressable style={[styles.backTextButton, { backgroundColor: colors.primary }]} onPress={refresh}>
           <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>{localized.refresh}</Text>
         </Pressable>

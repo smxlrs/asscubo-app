@@ -510,10 +510,16 @@ export async function fetchStudyRoomStatus(room: StudyRoom, signal?: AbortSignal
 export async function loadStudyRoomStatuses(
   favorites: readonly string[], signal: AbortSignal,
   onResult: (room: StudyRoom, status: StudyRoomStatus) => void,
+  sharedRoomId?: string,
 ) {
   const selected = new Set(favorites);
-  const ordered = [...STUDY_ROOMS.filter(room => selected.has(room.id)),
-    ...STUDY_ROOMS.filter(room => !selected.has(room.id))];
+  const sharedRoom = STUDY_ROOMS.find(room => room.id === sharedRoomId);
+  const remainingRooms = STUDY_ROOMS.filter(room => room !== sharedRoom);
+  const ordered = [
+    ...(sharedRoom ? [sharedRoom] : []),
+    ...remainingRooms.filter(room => selected.has(room.id)),
+    ...remainingRooms.filter(room => !selected.has(room.id)),
+  ];
   let next = 0;
   const worker = async () => {
     while (!signal.aborted && next < ordered.length) {

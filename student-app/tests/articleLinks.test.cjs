@@ -75,3 +75,17 @@ test('station boards and shared arrivals keep their detail parameters', () => {
   const alertId = '93e59b08-9917-461a-ccfb-9ce1c2a8487f';
   assert.equal(links.sharedDestination(links.shareLink('bus', 'alert', alertId)), '/tools/bus/alerts?sharedAlert=' + alertId);
 });
+
+test('opening the same departures link twice produces separate visits without inventing a station name', () => {
+  const path = links.shareLink('train', 'station', 'S05043', 'departures');
+  const first = new URL(redirectSystemPath({ path, initial: true }), 'https://example.test');
+  const second = new URL(redirectSystemPath({ path, initial: false }), 'https://example.test');
+  for (const route of [first, second]) {
+    assert.equal(route.pathname, '/tools/train/station-board');
+    assert.equal(route.searchParams.get('stationID'), 'S05043');
+    assert.equal(route.searchParams.get('mode'), 'departures');
+    assert.equal(route.searchParams.has('stationName'), false);
+    assert.ok(route.searchParams.get('linkVisit'));
+  }
+  assert.notEqual(first.searchParams.get('linkVisit'), second.searchParams.get('linkVisit'));
+});

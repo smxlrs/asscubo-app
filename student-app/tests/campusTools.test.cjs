@@ -184,19 +184,22 @@ test('studyroom uses v4 live data, preserves missing attendance and accepts real
   result = await study.fetchStudyRoomStatus(room); assert.equal(result.isOpen, false); assert.equal(result.availableSeats, null);
 });
 
-test('studyroom delivers favorites first, limits parallel requests and drops aborted updates', async () => {
+test('studyroom loads the shared room before favorites without duplicating requests', async () => {
   const pending = [], delivered = [];
   const study = load('lib/studyroom.ts', { './network': { ...network,
     fetchWithDeadline: (url, { signal }) => new Promise(resolve => pending.push({ url, signal, resolve })) } });
-  const favorite = study.STUDY_ROOMS.at(-1);
+  const favorite = study.STUDY_ROOMS.at(-2);
+  const shared = study.STUDY_ROOMS.at(-1);
   const controller = new AbortController();
-  const request = study.loadStudyRoomStatuses([favorite.id], controller.signal, room => delivered.push(room.id));
+  const request = study.loadStudyRoomStatuses([favorite.id, shared.id], controller.signal, room => delivered.push(room.id), shared.id);
   assert.equal(pending.length, 8);
-  assert(pending[0].url.includes(favorite.id));
+  assert(pending[0].url.includes(shared.id));
+  assert(pending[1].url.includes(favorite.id));
+  assert.equal(pending.filter(entry => entry.url.includes(shared.id)).length, 1);
   const reply = () => Response.json({ data: { status: { isOpen: true } } });
   pending[0].resolve(reply());
   await flush();
-  assert.deepEqual(delivered, [favorite.id]);
+  assert.deepEqual(delivered, [shared.id]);
   assert.equal(pending.length, 9);
   controller.abort();
   pending.slice(1).forEach(entry => {
@@ -204,6 +207,6 @@ test('studyroom delivers favorites first, limits parallel requests and drops abo
     entry.resolve(reply());
   });
   await request;
-  assert.deepEqual(delivered, [favorite.id]);
+  assert.deepEqual(delivered, [shared.id]);
   assert.equal(pending.length, 9);
 });

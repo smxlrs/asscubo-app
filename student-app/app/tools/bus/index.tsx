@@ -965,6 +965,7 @@ export default function BusBoardScreen() {
     if (!code.trim()) return;
     code = code.trim();
     const request = ++stopRequest.current;
+    setSelectedArrival(null);
     setActiveStopZone(null);
     setActiveStopName(name || '公交站');
 
@@ -1066,6 +1067,7 @@ export default function BusBoardScreen() {
 
   const handleCloseCard = () => {
     stopRequest.current++;
+    setSelectedArrival(null);
     setActiveStopZone(null);
     setQueryLoading(false);
     webViewRef.current?.injectJavaScript('window.clearSelectedStop && window.clearSelectedStop(); true;');
@@ -1075,6 +1077,7 @@ export default function BusBoardScreen() {
     setAllArrivals([]);
     setQueryError(null);
     setStopCodeInput('');
+    setLineFilterInput('');
     setStopNameInput('');
     setSuggestions([]);
   };

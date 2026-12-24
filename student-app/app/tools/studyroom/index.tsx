@@ -1,5 +1,5 @@
 import { networkErrorText } from '../../../lib/networkMessages';
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useEffect, useEffectEvent, useState, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, Linking, FlatList, RefreshControl, Animated, TextInput, Modal, Platform } from 'react-native';
 import { router, useNavigation, useLocalSearchParams } from 'expo-router';
 import ToolShareButton from '../../../components/ToolShareButton';
@@ -301,7 +301,7 @@ export default function StudyRoomsScreen() {
     };
   }, []);
 
-  async function loadData(priority: string[], isRefresh = false) {
+  async function loadData(isRefresh = false) {
     roomRequest.current?.abort();
     const request = new AbortController();
     roomRequest.current = request;
@@ -310,11 +310,11 @@ export default function StudyRoomsScreen() {
     let unavailable = 0;
     let completed = 0;
     try {
-      await loadStudyRoomStatuses(priority, request.signal, (room, status) => {
+      await loadStudyRoomStatuses(favorites, request.signal, (room, status) => {
         completed++;
         if (status.state === 'no_data' || status.state === 'offline') unavailable++;
         setRooms(current => current.map(entry => entry.id === room.id ? { ...entry, status } : entry));
-      });
+      }, sharedRoom);
       if (isRefresh && !request.signal.aborted) {
         triggerToast(unavailable === 0 ? localized.refreshSuccess : unavailable === completed
           ? networkErrorText('requestErrorNoData', language) : localized.refreshPartial);
@@ -341,18 +341,26 @@ export default function StudyRoomsScreen() {
       if (disposed) return;
       setFavorites(priority);
       setFavoritesReady(true);
-      void loadData(priority);
     }
     void initialize();
     return () => {
       disposed = true;
+    };
+  }, []);
+
+  const loadForRoute = useEffectEvent(() => void loadData());
+
+  useEffect(() => {
+    if (!favoritesReady) return;
+    loadForRoute();
+    return () => {
       const request = roomRequest.current;
       roomRequest.current = null;
       request?.abort();
     };
-  }, []);
+  }, [favoritesReady, sharedRoom]);
 
-  const onRefresh = () => { if (favoritesReady) void loadData(favorites, true); };
+  const onRefresh = () => { if (favoritesReady) void loadData(true); };
 
   const getOccupancyColor = (percent: number) => {
     if (percent < 50) return '#10B981'; // Green (Safe)

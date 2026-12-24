@@ -252,23 +252,30 @@ const LOCALIZED: Record<Language, Record<string, string>> = {
   }
 };
 
-export default function TrainStatusScreen() {
-  const { colors, language, isDark } = useTheme();
+type TrainRouteParams = {
+  shared?: string;
+  trainNumber: string;
+  departureStationID: string;
+  timestamp: string;
+  origin?: string;
+  destination?: string;
+  scheduledTime?: string;
+  category?: string;
+  boardMode?: 'departures' | 'arrivals';
+  boardPlatform?: string;
+  boardActualPlatform?: string;
+};
 
-  // Route query params
-  const { trainNumber, departureStationID, timestamp, origin, destination, scheduledTime, category, boardMode, boardPlatform, boardActualPlatform, shared } = useLocalSearchParams<{
-    shared?: string;
-    trainNumber: string;
-    departureStationID: string;
-    timestamp: string;
-    origin?: string;
-    destination?: string;
-    scheduledTime?: string;
-    category?: string;
-    boardMode?: 'departures' | 'arrivals';
-    boardPlatform?: string;
-    boardActualPlatform?: string;
-  }>();
+export default function TrainStatusScreen() {
+  const params = useLocalSearchParams<TrainRouteParams>();
+  const { trainNumber, departureStationID, timestamp, origin, destination, scheduledTime, category, boardMode, boardPlatform, boardActualPlatform, shared } = params;
+  const routeKey = JSON.stringify([trainNumber, departureStationID, timestamp, origin, destination, scheduledTime, category, boardMode, boardPlatform, boardActualPlatform, shared]);
+  // Keep the selected date and pending requests scoped to this route identity.
+  return <TrainStatusDetail key={routeKey} {...params} />;
+}
+
+function TrainStatusDetail({ trainNumber, departureStationID, timestamp, origin, destination, scheduledTime, category, boardMode, boardPlatform, boardActualPlatform, shared }: TrainRouteParams) {
+  const { colors, language, isDark } = useTheme();
 
   // Localizer
   const t = (key: string) => {
@@ -367,23 +374,22 @@ export default function TrainStatusScreen() {
   };
 
   // Date selector local states
-  const [activeTimestamp, setActiveTimestamp] = useState<string>(timestamp || '');
-  const [activeStationID, setActiveStationID] = useState<string>(departureStationID || '');
+  const [{ timestamp: activeTimestamp, stationID: activeStationID }, setActiveRun] = useState({
+    timestamp: timestamp || '',
+    stationID: departureStationID || '',
+  });
   const [availableRuns, setAvailableRuns] = useState<{ timestamp: string; dateStr: string; departureStationID: string }[]>([]);
 
   const FAVORITE_TRAINS_KEY = '@ag_favorite_trains';
   const RECENT_TRAINS_KEY = '@ag_recent_trains';
-  const isFetchingRef = useRef(false);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
-    setActiveTimestamp(timestamp || '');
-    setActiveStationID(departureStationID || '');
-  }, [trainNumber, departureStationID, timestamp]);
+    void fetchData();
+    return () => { requestIdRef.current++; };
+  }, [activeStationID, activeTimestamp]);
 
-  useEffect(() => {
-    fetchData();
-    checkStarredStatus();
-  }, [trainNumber, activeStationID, activeTimestamp]);
+  useEffect(() => { void checkStarredStatus(); }, [trainNumber]);
 
   const checkStarredStatus = async () => {
     if (!trainNumber) return;
@@ -428,9 +434,10 @@ export default function TrainStatusScreen() {
     }
   };
 
-  const updateRecentTrainInHistory = async (statusData: VtTrainStatus, activeStationID: string, activeTimestamp: string) => {
+  const updateRecentTrainInHistory = async (statusData: VtTrainStatus, activeStationID: string, activeTimestamp: string, isCurrent: () => boolean) => {
     try {
       const historyJson = await AsyncStorage.getItem(RECENT_TRAINS_KEY);
+      if (!isCurrent()) return;
       let history: any[] = historyJson ? JSON.parse(historyJson) : [];
       
       // Filter out this train to reposition it at the top
@@ -475,8 +482,8 @@ export default function TrainStatusScreen() {
 
   const fetchData = async (isRef = false) => {
     if (!trainNumber) return;
-    if (isFetchingRef.current) return;
-    isFetchingRef.current = true;
+    const requestId = ++requestIdRef.current;
+    const isCurrent = () => requestId === requestIdRef.current;
     if (!isRef) setLoading(true);
     setErrorMsg('');
     setAlerts([]); // Reset alerts
@@ -490,13 +497,17 @@ export default function TrainStatusScreen() {
       const operator = resolvedStationID === 'ITALO' || category === 'NTV' ? 'italo'
         : resolvedStationID ? 'trenitalia' : undefined;
       let matches: Awaited<ReturnType<typeof searchTrain>> = [];
-      try {
-        matches = await searchTrain(trainNumber, operator);
-      } catch (error) {
-        // A known run can still have working details even if autocomplete fails.
-        if (!resolvedStationID) throw error;
-        console.warn('[Train] Run search unavailable; requesting known run directly', error);
+      if (!(shared === '1' && resolvedStationID && resolvedTimestamp)) {
+        try {
+          matches = await searchTrain(trainNumber, operator);
+        } catch (error) {
+          if (!isCurrent()) return;
+          // A known run can still have working details even if autocomplete fails.
+          if (!resolvedStationID) throw error;
+          console.warn('[Train] Run search unavailable; requesting known run directly', error);
+        }
       }
+      if (!isCurrent()) return;
       if (matches && matches.length > 0 && shared !== '1') {
         // Filter matches to only keep those matching resolvedStationID (if present)
         const cleanStationId = (id: string) => String(id || '').trim().toUpperCase().replace(/^S/i, '').replace(/^0+/, '');
@@ -544,6 +555,7 @@ export default function TrainStatusScreen() {
             const tomorrowRun = runs[runs.length - 1];
             try {
               const todayStatus = await getTrainStatus(todayRun.departureStationID, trainNumber, todayRun.timestamp);
+              if (!isCurrent()) return;
               if (todayStatus && todayStatus.stops && todayStatus.stops.length > 0) {
                 const lastStop = todayStatus.stops[todayStatus.stops.length - 1];
                 const actualArrival = lastStop.actualArrivalTime || 
@@ -562,20 +574,22 @@ export default function TrainStatusScreen() {
           resolvedStationID = selectedRun.departureStationID;
           resolvedTimestamp = selectedRun.timestamp;
           
-          setActiveStationID(resolvedStationID);
-          setActiveTimestamp(resolvedTimestamp);
+          if (!isCurrent()) return;
+          setActiveRun({ stationID: resolvedStationID, timestamp: resolvedTimestamp });
           return; // Change in state will trigger useEffect to fetch again
         }
       }
       
       if (resolvedStationID) {
         data = await getTrainStatus(resolvedStationID, trainNumber, resolvedTimestamp);
+        if (!isCurrent()) return;
       }
       
       // Fallback
       if (!data && operator !== 'italo' && shared !== '1') {
         console.log(`Query for train ${trainNumber} failed. Trying generic match fallback...`);
         const fallbackMatches = await searchTrain(trainNumber, operator);
+        if (!isCurrent()) return;
         if (fallbackMatches && fallbackMatches.length > 0) {
           const sorted = [...fallbackMatches].sort((a, b) => parseInt(b.timestamp, 10) - parseInt(a.timestamp, 10));
           const bestMatch = sorted[0];
@@ -583,13 +597,16 @@ export default function TrainStatusScreen() {
           resolvedTimestamp = bestMatch.timestamp;
           data = await getTrainStatus(resolvedStationID, bestMatch.number, resolvedTimestamp);
           
-          setActiveStationID(resolvedStationID);
-          setActiveTimestamp(resolvedTimestamp);
+          if (!isCurrent()) return;
+          if (resolvedStationID !== activeStationID || resolvedTimestamp !== activeTimestamp) {
+            setActiveRun({ stationID: resolvedStationID, timestamp: resolvedTimestamp });
+          }
         }
       }
       
       if (!data && (resolvedStationID === 'ITALO' || departureStationID === 'ITALO' || category === 'NTV') && origin && destination && scheduledTime) {
         data = await getFutureItaloTrainSchedule(trainNumber, origin, destination, parseInt(scheduledTime, 10), boardMode, { scheduledPlatform: boardPlatform, actualPlatform: boardActualPlatform });
+        if (!isCurrent()) return;
       }
       
       if (data) {
@@ -604,9 +621,11 @@ export default function TrainStatusScreen() {
           setStatus(null); setErrorMsg('无数据'); return;
         }
         setStatus(data);
-        await updateRecentTrainInHistory(data, resolvedStationID, resolvedTimestamp);
+        await updateRecentTrainInHistory(data, resolvedStationID, resolvedTimestamp, isCurrent);
+        if (!isCurrent()) return;
 
         const alertResult = await getTrainAlerts(data.number, data.origin, data.destination);
+        if (!isCurrent()) return;
         setAlerts(alertResult.alerts);
         setAlertServiceAvailable(alertResult.available);
         if (isRef) {
@@ -616,12 +635,14 @@ export default function TrainStatusScreen() {
         setStatus(null); setErrorMsg('无数据');
       }
     } catch (e) {
+      if (!isCurrent()) return;
       console.log(e);
       setStatus(null); setErrorMsg(networkErrorKey(e));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
-      isFetchingRef.current = false;
+      if (isCurrent()) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
@@ -911,13 +932,16 @@ export default function TrainStatusScreen() {
             {availableRuns.length > 0 && (
               <View style={styles.dateSelectorContainer}>
                 {availableRuns.map((run) => {
-                  const isSelected = String(run.timestamp) === String(activeTimestamp);
+                  const isSelected = run.timestamp === activeTimestamp && run.departureStationID === activeStationID;
                   return (
                     <Pressable
                       key={run.timestamp}
                       onPress={() => {
-                        setActiveTimestamp(run.timestamp);
-                        setActiveStationID(run.departureStationID);
+                        if (isSelected) return;
+                        requestIdRef.current++;
+                        setStatus(null);
+                        setErrorMsg('');
+                        setActiveRun({ stationID: run.departureStationID, timestamp: run.timestamp });
                       }}
                       style={[
                         styles.dateCapsule,

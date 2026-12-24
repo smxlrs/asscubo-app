@@ -10,10 +10,12 @@ test('manual notification puts its title in the top bar and starts the body with
   let stateIndex = 0;
   const opened = [], navigation = [], shared = [], stateUpdates = [], animations = [];
   let canGoBack = false;
+  let routeId = 'notice-id';
+  let currentArticle = article;
   const react = { createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
     useState: () => {
       const index = stateIndex++;
-      return [[false, article, true, 0][index], value => stateUpdates.push([index, value])];
+      return [[false, currentArticle, true, 0][index], value => stateUpdates.push([index, value])];
     }, useRef: initial => ({ current: initial }), useEffect() {}, useCallback: callback => callback };
   const modules = {
     react,
@@ -22,7 +24,7 @@ test('manual notification puts its title in the top bar and starts the body with
     'expo-web-browser': {},
     '../../lib/articleLinks': { getWebsitePostId: () => undefined },
     '../../lib/notificationContent': { notificationShareText: () => '实际正文' },
-    'expo-router': { useLocalSearchParams: () => ({ id: 'notice-id' }), router: { canGoBack: () => canGoBack, back: () => navigation.push('back'), replace: route => navigation.push(route) } },
+    'expo-router': { useLocalSearchParams: () => ({ id: routeId }), router: { canGoBack: () => canGoBack, back: () => navigation.push('back'), replace: route => navigation.push(route) } },
     '../../context/ThemeContext': { useTheme: () => ({ colors: {}, isDark: false, t: key => key, language: 'zh' }) },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 24 }) },
     'react-native-webview': { WebView: 'WebView' },
@@ -74,4 +76,22 @@ test('manual notification puts its title in the top bar and starts the body with
   assert.equal(shared[0].message, article.title + '\n\n实际正文');
   menuItem('刷新').props.onPress();
   assert.equal(stateUpdates.find(([index]) => index === 3)[1](0), 1);
+
+  currentArticle = null;
+  routeId = 'wp-12345';
+  stateIndex = 0;
+  nodes.length = 0;
+  opened.length = 0;
+  visit(context.exports.default());
+  assert.ok(nodes.some(node => node.type === 'Text' && node.children.includes('这篇文章无法在 App 内查看')));
+  assert.ok(!nodes.some(node => node.type === 'WebView'));
+  assert.equal(opened.length, 0);
+  menuItem('在浏览器中打开').props.onPress();
+  assert.deepEqual(opened, ['https://asscubo.it/archives/12345']);
+
+  routeId = 'notice-id';
+  stateIndex = 0;
+  nodes.length = 0;
+  visit(context.exports.default());
+  assert.equal(menuItem('在浏览器中打开'), undefined);
 });

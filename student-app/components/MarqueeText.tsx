@@ -63,7 +63,13 @@ export const MarqueeText: React.FC<MarqueeTextProps> = ({ text, style }) => {
       onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
     >
       {/* Invisible measurement text (unbounded layout) */}
-      <View style={{ position: 'absolute', opacity: 0, width: 9999, flexDirection: 'row' }}>
+      <View
+        style={{ position: 'absolute', opacity: 0, width: 9999, flexDirection: 'row' }}
+        pointerEvents="none"
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
         <Text
           style={[style, { flexShrink: 0, flexGrow: 0 }]}
           onLayout={(e) => setTextWidth(e.nativeEvent.layout.width)}

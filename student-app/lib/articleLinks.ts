@@ -22,7 +22,7 @@ export function withToolSharePreview(url: string, label: string, language: strin
   return parsed.toString();
 }
 
-export function sharedDestination(value: string): string | undefined {
+export function sharedDestination(value: string, linkVisit?: string): string | undefined {
   try {
     const url = new URL(value);
     if (url.origin !== 'https://asscubo.it' || url.username || url.password) return;
@@ -46,7 +46,10 @@ export function sharedDestination(value: string): string | undefined {
       return `/tools/bus?${params}`;
     }
     if (kind === 'train' && parts.length === 3 && id === 'station' && /^(departures|arrivals)$/.test(timestamp)) {
-      const params = new URLSearchParams({ stationID: station, stationName: url.searchParams.get('label') || station, mode: timestamp });
+      const params = new URLSearchParams({ stationID: station, mode: timestamp });
+      const label = url.searchParams.get('label')?.trim();
+      if (label) params.set('stationName', label);
+      if (linkVisit) params.set('linkVisit', linkVisit);
       return `/tools/train/station-board?${params}`;
     }
     if (kind === 'train' && parts.length === 3 && /^\d{1,8}$/.test(id) && /^\d{13}$/.test(timestamp)) {
