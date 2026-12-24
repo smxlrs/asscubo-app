@@ -26,6 +26,51 @@ function service(fetchWithDeadline, globals = {}, catalog) {
     '../assets/stations': { stations: catalog || [{ id: 'S05043', n: 'Bologna Centrale' }, { id: 'S08409', n: 'Roma Termini' }] },
   }, { __DEV__: false, process: { env: { EXPO_PUBLIC_SUPABASE_URL: 'https://project.supabase.co', EXPO_PUBLIC_SUPABASE_ANON_KEY: 'test-key' } }, ...globals });
 }
+test('MIT strike feed preserves separate announcements that share a GUID and title', async () => {
+  const item = (date, union, reception) => `
+    <item>
+      <title>Data inizio: ${date} - Settore: Ferroviario - Rilevanza: Nazionale - Regione: Italia - Provincia: Tutte</title>
+      <description>
+        Modalità: 8 ORE
+        Data fine: ${date}
+        Settore: Ferroviario
+        Sindacati: ${union}
+        Categoria: PERSONALE SOC. ITALO NTV
+        Data e ora ricezione: ${reception}
+      </description>
+      <guid>https://scioperi.mit.gov.it</guid>
+    </item>`;
+  const first = item('16/12/2099', 'UILT-UIL', '22/11/2099 00:00');
+  const second = item('16/12/2099', 'FILT-CGIL', '22/11/2099 00:02');
+  const past = item('16/12/2000', 'UILT-UIL', '22/11/2000 00:00');
+  const s = service(async url => {
+    assert.equal(url, 'https://scioperi.mit.gov.it/feed');
+    return new Response(`<rss version="2.0"><channel>${first}${second}${first}${past}</channel></rss>`);
+  });
+  const result = await s.getTransportStrikes();
+  assert.equal(result.available, true);
+  assert.equal(result.strikes.length, 2);
+  assert.match(result.strikes[0].id, /^[0-9a-f]{16}$/);
+  assert.notEqual(result.strikes[0].id, result.strikes[1].id);
+  const reordered = await service(async () => new Response(`<rss><channel>${second}${first}</channel></rss>`)).getTransportStrikes();
+  assert.equal(reordered.strikes[1].id, result.strikes[0].id);
+  assert.equal(result.strikes[0].category, 'PERSONALE SOC. ITALO NTV');
+  assert.equal(result.strikes[1].receivedDate, '22/11/2099 00:02');
+  assert.equal(result.strikes[1].modalities, '8 ORE');
+});
+
+test('MIT strike feed distinguishes an empty feed from an HTTP error page', async () => {
+  for (const [body, status, available] of [
+    ['<rss version="2.0"><channel><title>Scioperi</title></channel></rss>', 200, true],
+    ['<html><title>Not Found</title></html>', 200, false],
+    ['<html><title>Not Found</title></html>', 404, false],
+  ]) {
+    const result = await service(async () => new Response(body, { status })).getTransportStrikes();
+    assert.equal(result.available, available);
+    assert.equal(result.strikes.length, 0);
+  }
+});
+
 test('proxy 403 recovers using HTTPS, keeps encoded path and never leaks Supabase credentials', async () => {
   const calls = [];
   const s = service(async (url, options, timeout) => {

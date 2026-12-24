@@ -36,7 +36,11 @@ export function sharedDestination(value: string, linkVisit?: string): string | u
     if (kind === 'classroom' && parts.length === 1) return `/tools/classroom?sharedRoom=${id}`;
     if (kind === 'studyroom' && parts.length === 1) return `/tools/studyroom?sharedRoom=${id}`;
     if (kind === 'bus' && parts.length === 1 && /^\d{1,10}$/.test(id)) return `/tools/bus?sharedStop=${id}`;
-    if (kind === 'bus' && parts.length === 2 && id === 'alert' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(station)) return `/tools/bus/alerts?sharedAlert=${station}`;
+    if (kind === 'bus' && parts.length === 2 && id === 'alert' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(station)) {
+      const params = new URLSearchParams({ sharedAlert: station.toLowerCase() });
+      if (linkVisit) params.set('linkVisit', linkVisit);
+      return `/tools/bus/alerts?${params}`;
+    }
     if (kind === 'bus' && parts.length === 2 && /^\d{1,10}$/.test(id) && /^[A-Za-z0-9-]{1,12}$/.test(station)) {
       const params = new URLSearchParams({ sharedStop: id, sharedLine: station });
       for (const key of ['vehicle', 'time', 'date']) {
@@ -44,6 +48,11 @@ export function sharedDestination(value: string, linkVisit?: string): string | u
         if (value) params.set(key, value);
       }
       return `/tools/bus?${params}`;
+    }
+    if (kind === 'train' && parts.length === 2 && id === 'strike' && /^[0-9a-f]{16}$/.test(station)) {
+      const params = new URLSearchParams({ sharedStrike: station });
+      if (linkVisit) params.set('linkVisit', linkVisit);
+      return `/tools/train/strikes?${params}`;
     }
     if (kind === 'train' && parts.length === 3 && id === 'station' && /^(departures|arrivals)$/.test(timestamp)) {
       const params = new URLSearchParams({ stationID: station, mode: timestamp });

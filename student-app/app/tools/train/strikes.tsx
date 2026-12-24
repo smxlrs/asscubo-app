@@ -10,11 +10,13 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useTheme, Language } from '../../../context/ThemeContext';
 import { getTransportStrikes, VtTransportStrike } from '../../../lib/viaggiaTrenoService';
+import { shareTool } from '../../../components/ToolShareButton';
+import { shareLink } from '../../../lib/articleLinks';
 
 type RegionFilter = 'all' | 'national' | string;
 type SelectorKey = 'region' | 'city' | 'mode';
@@ -46,6 +48,8 @@ const ZH_OFFICIAL_LABELS: Record<string, string> = {
 
 const LOCALIZED: Record<Language, Record<string, string>> = {
   zh: {
+    share: '分享', expand: '展开', collapse: '收起',
+    showAll: '显示全部罢工公告', sharedUnavailable: '这条罢工公告已失效或不在当前官方列表中。',
     title: '近期交通罢工', subtitle: '意大利全国及地区交通罢工',
     loading: '正在获取官方罢工信息...', unavailable: '暂时无法获取官方罢工信息，请稍后刷新。',
     empty: '近期没有符合条件的交通罢工信息', source: '信息来源：意大利基础设施与交通部',
@@ -54,6 +58,8 @@ const LOCALIZED: Record<Language, Record<string, string>> = {
     filterRegion: '地区', filterCity: '城市/省份', filterMode: '交通方式', allRegions: '全部地区', nationalOnly: '仅全国性', allCities: '全部城市/省份', allModes: '全部方式', notApplicable: '不适用', select: '选择',
   },
   'zh-Hant': {
+    share: '分享', expand: '展開', collapse: '收起',
+    showAll: '顯示全部罷工公告', sharedUnavailable: '這則罷工公告已失效或不在目前的官方列表中。',
     title: '近期交通罷工', subtitle: '義大利全國及地區交通罷工',
     loading: '正在取得官方罷工資訊...', unavailable: '暫時無法取得官方罷工資訊，請稍後重新整理。',
     empty: '近期沒有符合條件的交通罷工資訊', source: '資訊來源：義大利基礎設施與交通部',
@@ -62,6 +68,8 @@ const LOCALIZED: Record<Language, Record<string, string>> = {
     filterRegion: '地區', filterCity: '城市/省份', filterMode: '交通方式', allRegions: '全部地區', nationalOnly: '僅全國性', allCities: '全部城市/省份', allModes: '全部方式', notApplicable: '不適用', select: '選擇',
   },
   en: {
+    share: 'Share', expand: 'Expand', collapse: 'Collapse',
+    showAll: 'Show all strike notices', sharedUnavailable: 'This strike notice has expired or is no longer in the official list.',
     title: 'Upcoming Transport Strikes', subtitle: 'National and local transport strikes in Italy',
     loading: 'Loading official strike information...', unavailable: 'Official strike information is temporarily unavailable. Please refresh later.',
     empty: 'No upcoming strikes match this filter.', source: 'Source: Italian Ministry of Infrastructure and Transport',
@@ -70,6 +78,8 @@ const LOCALIZED: Record<Language, Record<string, string>> = {
     filterRegion: 'Region', filterCity: 'City / province', filterMode: 'Transport', allRegions: 'All regions', nationalOnly: 'National only', allCities: 'All cities / provinces', allModes: 'All modes', notApplicable: 'Not applicable', select: 'Select',
   },
   it: {
+    share: 'Condividi', expand: 'Espandi', collapse: 'Comprimi',
+    showAll: 'Mostra tutti gli avvisi di sciopero', sharedUnavailable: 'Questo avviso di sciopero è scaduto o non è più nell’elenco ufficiale.',
     title: 'Scioperi dei trasporti', subtitle: 'Scioperi nazionali e locali in Italia',
     loading: 'Caricamento delle informazioni ufficiali...', unavailable: 'Le informazioni ufficiali sugli scioperi non sono disponibili. Riprova più tardi.',
     empty: 'Nessuno sciopero imminente corrisponde al filtro.', source: 'Fonte: Ministero delle Infrastrutture e dei Trasporti',
@@ -81,6 +91,7 @@ const LOCALIZED: Record<Language, Record<string, string>> = {
 
 export default function TransportStrikesScreen() {
   const { colors, language } = useTheme();
+  const { sharedStrike, linkVisit } = useLocalSearchParams<{ sharedStrike?: string; linkVisit?: string }>();
   const [strikes, setStrikes] = useState<VtTransportStrike[]>([]);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
@@ -110,7 +121,7 @@ export default function TransportStrikesScreen() {
 
   useEffect(() => {
     loadStrikes();
-  }, [loadStrikes]);
+  }, [loadStrikes, linkVisit]);
 
   useEffect(() => () => {
     if (refreshSuccessTimer.current) clearTimeout(refreshSuccessTimer.current);
@@ -151,6 +162,7 @@ export default function TransportStrikesScreen() {
     const matchesMode = mode === 'all' || strike.sector === mode;
     return matchesRegion && matchesCity && matchesMode;
   }), [strikes, region, city, mode]);
+  const sharedCard = sharedStrike ? strikes.find(strike => strike.id === sharedStrike) : undefined;
 
   const selectorOptions = activeSelector === 'region'
     ? [{ value: 'all', label: t('allRegions') }, { value: 'national', label: t('nationalOnly') }, ...regionOptions.map((value) => ({ value, label: localizeOfficial(value) }))]
@@ -197,7 +209,7 @@ export default function TransportStrikesScreen() {
         </Pressable>
       </View>
 
-      <View style={[styles.filters, { borderBottomColor: colors.border }]}>
+      {!sharedStrike && <View style={[styles.filters, { borderBottomColor: colors.border }]}>
         {(['region', 'city', 'mode'] as SelectorKey[]).map((key) => {
           const disabled = key === 'city' && region === 'national';
           const icon = key === 'region' ? 'map' : key === 'city' ? 'location-city' : 'directions-transit';
@@ -226,20 +238,32 @@ export default function TransportStrikesScreen() {
             </Pressable>
           );
         })}
-      </View>
+      </View>}
 
       <ScrollView
+        key={sharedStrike ? `${sharedStrike}:${linkVisit ?? ''}` : 'all'}
         contentContainerStyle={styles.content}
         onLayout={(event) => setListTop(event.nativeEvent.layout.y)}
         refreshControl={<RefreshControl refreshing={loading && available !== null} onRefresh={handleRefresh} tintColor={colors.primary} colors={[colors.primary]} progressViewOffset={64} />}
       >
-        {loading && available === null ? (
+        {loading && (available === null || (sharedStrike && !sharedCard)) ? (
           <View style={styles.statusContainer}><ActivityIndicator color={colors.primary} /><Text style={[styles.statusText, { color: colors.textSecondary }]}>{t('loading')}</Text></View>
         ) : !available ? (
           <View style={styles.statusContainer}><MaterialIcons name="cloud-off" size={42} color={colors.textMuted} /><Text style={[styles.statusText, { color: colors.textSecondary }]}>{t('unavailable')}</Text></View>
+        ) : sharedStrike ? (
+          <>
+            <Pressable style={styles.showAll} accessibilityRole="button" onPress={() => router.setParams({ sharedStrike: '' })}>
+              <Text style={[styles.cardActionLabel, { color: colors.primary }]}>{t('showAll')}</Text>
+            </Pressable>
+            {sharedCard ? (
+              <StrikeCard key={`${sharedCard.id}:${linkVisit ?? ''}`} strike={sharedCard} initiallyExpanded t={t} colors={colors} localizeOfficial={localizeOfficial} language={language} />
+            ) : (
+              <Text style={[styles.statusText, { color: colors.textSecondary }]}>{t('sharedUnavailable')}</Text>
+            )}
+          </>
         ) : filteredStrikes.length === 0 ? (
           <View style={styles.statusContainer}><MaterialIcons name="event-available" size={42} color={colors.textMuted} /><Text style={[styles.statusText, { color: colors.textSecondary }]}>{t('empty')}</Text></View>
-        ) : filteredStrikes.map((strike) => <StrikeCard key={strike.id} strike={strike} t={t} colors={colors} localizeOfficial={localizeOfficial} />)}
+        ) : filteredStrikes.map((strike) => <StrikeCard key={strike.id} strike={strike} t={t} colors={colors} localizeOfficial={localizeOfficial} language={language} />)}
 
         <View style={[styles.sourceBox, { borderTopColor: colors.border }]}>
           <Text style={[styles.sourceText, { color: colors.textSecondary }]}>{t('source')}</Text>
@@ -253,7 +277,7 @@ export default function TransportStrikesScreen() {
         </Animated.View>
       ) : null}
 
-      <Modal visible={activeSelector !== null} transparent animationType="fade" onRequestClose={() => setActiveSelector(null)}>
+      <Modal visible={!sharedStrike && activeSelector !== null} transparent animationType="fade" onRequestClose={() => setActiveSelector(null)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setActiveSelector(null)}>
           <Pressable style={[styles.selectorModal, { backgroundColor: colors.surface }]} onPress={() => undefined}>
             <View style={[styles.selectorModalHeader, { borderBottomColor: colors.border }]}>
@@ -290,21 +314,38 @@ function OfficialName({ value, localizeOfficial, style, originalColor }: { value
   );
 }
 
-function StrikeCard({ strike, t, colors, localizeOfficial }: { strike: VtTransportStrike; t: (key: string) => string; colors: any; localizeOfficial: (value: string) => string }) {
+function StrikeCard({ strike, t, colors, localizeOfficial, language, initiallyExpanded = false }: { strike: VtTransportStrike; t: (key: string) => string; colors: any; localizeOfficial: (value: string) => string; language: Language; initiallyExpanded?: boolean }) {
+  const [expanded, setExpanded] = useState(initiallyExpanded);
   const dateLabel = strike.startDate === strike.endDate ? strike.startDate : `${strike.startDate} - ${strike.endDate}`;
   const location = [localizeOfficial(strike.region), localizeOfficial(strike.province)].filter(Boolean).join(' / ');
+  const summary = [[t('sector'), localizeOfficial(strike.sector)], [t('location'), location]]
+    .filter(([, value]) => Boolean(value));
   const details = [
-    [t('sector'), localizeOfficial(strike.sector)], [t('scope'), localizeOfficial(strike.relevance)], [t('location'), location],
+    [t('scope'), localizeOfficial(strike.relevance)],
     [t('duration'), strike.modalities], [t('affected'), strike.category], [t('unions'), strike.unions], [t('announced'), strike.declarationDate],
   ].filter(([, value]) => Boolean(value));
+
+  const shareStrike = () => {
+    const title = [dateLabel, localizeOfficial(strike.sector), strike.category].filter(Boolean).join(' · ');
+    shareTool(title, shareLink('train', 'strike', strike.id), language);
+  };
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.cardHeader}>
         <View style={[styles.dateBadge, { backgroundColor: colors.primary }]}><MaterialIcons name="event-busy" size={17} color="#FFF" /><Text style={styles.dateText}>{t('strikeDate')}: {dateLabel}</Text></View>
-        <Text style={[styles.relevance, { color: colors.primary }]}>{localizeOfficial(strike.relevance)}</Text>
       </View>
-      {details.map(([label, value]) => <View key={label} style={styles.detailRow}><Text style={[styles.detailLabel, { color: colors.textMuted }]}>{label}</Text><Text style={[styles.detailValue, { color: colors.textPrimary }]}>{value}</Text></View>)}
+      {(expanded ? [...summary, ...details] : summary).map(([label, value]) => <View key={label} style={styles.detailRow}><Text style={[styles.detailLabel, { color: colors.textMuted }]}>{label}</Text><Text style={[styles.detailValue, { color: colors.textPrimary }]}>{value}</Text></View>)}
+      <View style={styles.cardActions}>
+        <Pressable style={styles.cardAction} accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(current => !current)}>
+          <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={18} color={colors.primary} />
+          <Text style={[styles.cardActionLabel, { color: colors.primary }]}>{t(expanded ? 'collapse' : 'expand')}</Text>
+        </Pressable>
+        <Pressable style={styles.cardAction} accessibilityRole="button" onPress={shareStrike}>
+          <MaterialIcons name="share" size={18} color={colors.primary} />
+          <Text style={[styles.cardActionLabel, { color: colors.primary }]}>{t('share')}</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -316,7 +357,11 @@ const styles = StyleSheet.create({
   selectorLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 3 }, selectorLabel: { flex: 1, fontSize: 10 }, selectorValueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 }, selectorValue: { flex: 1, minWidth: 0, marginTop: 3, fontSize: 12, fontWeight: '600' }, officialOriginal: { fontSize: 10, fontWeight: '400' },
   checkmarkBubble: { position: 'absolute', left: '50%', marginLeft: -20, width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 3, elevation: 4, zIndex: 30 },
   content: { padding: 16, paddingBottom: 40 }, statusContainer: { minHeight: 220, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 }, statusText: { marginTop: 12, textAlign: 'center', fontSize: 14, lineHeight: 21 },
-  card: { marginBottom: 12, borderWidth: 1, borderRadius: 12, padding: 14 }, cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }, dateBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 6 }, dateText: { color: '#FFF', fontSize: 13, fontWeight: '700' }, relevance: { fontSize: 14, fontWeight: '700' }, detailRow: { marginTop: 8 }, detailLabel: { fontSize: 12, marginBottom: 2 }, detailValue: { fontSize: 14, lineHeight: 20 },
+  card: { marginBottom: 12, borderWidth: 1, borderRadius: 12, padding: 14 }, cardHeader: { alignItems: 'flex-start', marginBottom: 12 }, dateBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 6 }, dateText: { color: '#FFF', fontSize: 13, fontWeight: '700' }, detailRow: { marginTop: 8 }, detailLabel: { fontSize: 12, marginBottom: 2 }, detailValue: { fontSize: 14, lineHeight: 20 },
   sourceBox: { marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16 }, sourceText: { fontSize: 12, fontWeight: '600' }, disclaimer: { marginTop: 5, fontSize: 12, lineHeight: 18 },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4 },
+  showAll: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  cardAction: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 8 },
+  cardActionLabel: { fontSize: 13, fontWeight: '600' },
   modalBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, backgroundColor: 'rgba(0, 0, 0, 0.38)' }, selectorModal: { width: '100%', maxHeight: '68%', borderRadius: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.2, shadowRadius: 18, elevation: 10 }, selectorModalHeader: { paddingHorizontal: 20, paddingVertical: 17, borderBottomWidth: StyleSheet.hairlineWidth }, selectorModalTitle: { fontSize: 17, fontWeight: '700' }, selectorOptions: { paddingVertical: 6 }, selectorOption: { minHeight: 52, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, selectorOptionText: { flex: 1, fontSize: 15 },
 });

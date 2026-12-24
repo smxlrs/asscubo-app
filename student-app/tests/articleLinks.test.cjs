@@ -89,3 +89,21 @@ test('opening the same departures link twice produces separate visits without in
   }
   assert.notEqual(first.searchParams.get('linkVisit'), second.searchParams.get('linkVisit'));
 });
+
+test('bus notices and strike links open the exact card on cold and warm starts', () => {
+  const alertId = '93e59b08-9917-461a-ccfb-9ce1c2a8487f';
+  const strikeId = '024f8d59b70726a3';
+  for (const [path, routePath, param, id] of [
+    [links.shareLink('bus', 'alert', alertId), '/tools/bus/alerts', 'sharedAlert', alertId],
+    [links.shareLink('train', 'strike', strikeId), '/tools/train/strikes', 'sharedStrike', strikeId],
+  ]) {
+    const first = new URL(redirectSystemPath({ path, initial: true }), 'https://example.test');
+    const second = new URL(redirectSystemPath({ path, initial: false }), 'https://example.test');
+    for (const route of [first, second]) {
+      assert.equal(route.pathname, routePath);
+      assert.equal(route.searchParams.get(param), id);
+    }
+    assert.notEqual(first.searchParams.get('linkVisit'), second.searchParams.get('linkVisit'));
+  }
+  assert.equal(links.sharedDestination(links.shareLink('train', 'strike', 'invalid')), undefined);
+});

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Boxue App Links
  * Description: Verifies the Boxue app domain and handles shared article and tool links.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Author: smxlrs
  */
 
@@ -66,7 +66,7 @@ add_action( 'init', function () {
         exit;
     }
 
-    if ( ! preg_match( '~^/open/(?:(?:classroom|studyroom)/[A-Za-z0-9_-]{1,128}|bus/(?:[0-9]{1,10}(?:/[A-Za-z0-9-]{1,12})?|alert/[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12})|train/(?:[0-9]{1,8}/[A-Za-z0-9_-]{1,128}/[0-9]{13}|station/[A-Za-z0-9_-]{1,128}/(?:departures|arrivals)))/?$~D', $path ) ) {
+    if ( ! preg_match( '~^/open/(?:(?:classroom|studyroom)/[A-Za-z0-9_-]{1,128}|bus/(?:[0-9]{1,10}(?:/[A-Za-z0-9-]{1,12})?|alert/[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12})|train/(?:[0-9]{1,8}/[A-Za-z0-9_-]{1,128}/[0-9]{13}|station/[A-Za-z0-9_-]{1,128}/(?:departures|arrivals)|strike/[0-9a-f]{16}))/?$~D', $path ) ) {
         return;
     }
 
@@ -93,8 +93,10 @@ add_action( 'init', function () {
         'train' => [ '火车', '火車', 'Train', 'Treno' ],
         'station' => [ '火车站', '火車站', 'Train station', 'Stazione ferroviaria' ],
         'alert' => [ '公交线路变动', '公車路線變動', 'Bus service change', 'Modifica al servizio autobus' ],
+        'strike' => [ '交通罢工公告', '交通罷工公告', 'Transport strike notice', 'Avviso di sciopero dei trasporti' ],
     ];
     if ( $kind === 'train' && $parts[2] === 'station' ) { $kind = 'station'; }
+    if ( $kind === 'train' && $parts[2] === 'strike' ) { $kind = 'strike'; }
     if ( $kind === 'bus' && $parts[2] === 'alert' ) { $kind = 'alert'; }
     $language = isset( $_GET['lang'] ) && is_string( $_GET['lang'] ) ? $_GET['lang'] : 'zh';
     $languages = [ 'zh' => 0, 'zh-Hant' => 1, 'en' => 2, 'it' => 3 ];
@@ -103,7 +105,7 @@ add_action( 'init', function () {
     $label = isset( $_GET['label'] ) && is_string( $_GET['label'] ) ? wp_html_excerpt( sanitize_text_field( wp_unslash( $_GET['label'] ) ), 120, '…' ) : '';
     $title = $labels[ $kind ][ $index ];
     if ( $label ) { $title .= ' · ' . $label; }
-    elseif ( $kind !== 'alert' ) { $title .= ' · ' . ( $kind === 'station' ? $parts[3] : $parts[2] ); }
+    elseif ( $kind !== 'alert' && $kind !== 'strike' ) { $title .= ' · ' . ( $kind === 'station' ? $parts[3] : $parts[2] ); }
     $description = [ '在博学 App 中查看最新信息。', '在博學 App 中查看最新資訊。', 'View the latest information in the Boxue app.', 'Consulta le informazioni aggiornate nell’app Boxue.' ][ $index ];
     $query = [ 'lang' => $language, 'label' => rawurlencode( $label ) ];
     if ( $kind === 'bus' && isset( $parts[3] ) ) {

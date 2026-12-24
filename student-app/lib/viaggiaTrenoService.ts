@@ -1030,7 +1030,17 @@ export interface VtTransportStrikeResult {
   available: boolean;
 }
 
-const MIT_STRIKES_RSS_URL = 'https://scioperi.mit.gov.it/mit2/public/scioperi/rss';
+const MIT_STRIKES_RSS_URL = 'https://scioperi.mit.gov.it/feed';
+
+function strikeId(title: string, description: string): string {
+  // The MIT feed reuses one GUID. Derive a compact, stable ID from each announcement.
+  const content = `${title}\n${description}`.replace(/\s+/g, ' ').trim();
+  let hash = 0xcbf29ce484222325n;
+  for (let index = 0; index < content.length; index++) {
+    hash = BigInt.asUintN(64, (hash ^ BigInt(content.charCodeAt(index))) * 0x100000001b3n);
+  }
+  return hash.toString(16).padStart(16, '0');
+}
 
 const decodeXmlText = (value: string): string => {
   return value
@@ -1052,7 +1062,7 @@ const getXmlTagValue = (xml: string, tag: string): string => {
 };
 
 const getStrikeField = (description: string, label: string): string => {
-  const match = description.match(new RegExp(`(?:^|\\n)${label}:\\s*([^\\n]+)`, 'i'));
+  const match = description.match(new RegExp(`(?:^|\\n)[ \\t]*${label}:[ \\t]*([^\\n]*)`, 'i'));
   return match ? match[1].trim() : '';
 };
 
@@ -1079,8 +1089,12 @@ export async function getTransportStrikes(): Promise<VtTransportStrikeResult> {
     if (!response.ok) return { strikes: [], available: false };
 
     const xml = await response.text();
+    if (!/<rss\b[^>]*>[\s\S]*?<channel\b[^>]*>[\s\S]*?<\/channel>\s*<\/rss>/i.test(xml)) {
+      return { strikes: [], available: false };
+    }
     const items = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
     const today = new Date(romeToIso(romeDay() + ' 00:00')!);
+    const seen = new Set<string>();
 
     const strikes = items
       .map((item): VtTransportStrike | null => {
@@ -1091,8 +1105,12 @@ export async function getTransportStrikes(): Promise<VtTransportStrikeResult> {
         const endTimestamp = parseItalianDate(endDate);
         if (!startDate || !endTimestamp || endTimestamp < today.getTime()) return null;
 
+        const id = strikeId(title, description);
+        if (seen.has(id)) return null;
+        seen.add(id);
+
         return {
-          id: getXmlTagValue(item, 'guid') || `${startDate}-${title}`,
+          id,
           startDate,
           endDate,
           sector: getStrikeField(description, 'Settore') || getTitleField(title, 'Settore'),
@@ -1101,9 +1119,9 @@ export async function getTransportStrikes(): Promise<VtTransportStrikeResult> {
           province: getStrikeField(description, 'Provincia') || getTitleField(title, 'Provincia'),
           modalities: getStrikeField(description, 'modalit(?:à|a)'),
           unions: getStrikeField(description, 'Sindacati'),
-          category: getStrikeField(description, 'Categoria interessata'),
+          category: getStrikeField(description, 'Categoria(?: interessata)?'),
           declarationDate: getStrikeField(description, 'Data proclamazione'),
-          receivedDate: getStrikeField(description, 'Data ricezione')
+          receivedDate: getStrikeField(description, 'Data(?: e ora)? ricezione')
         };
       })
       .filter((strike): strike is VtTransportStrike => strike !== null)
