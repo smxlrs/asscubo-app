@@ -328,7 +328,7 @@ export default function ManageFeedbacksScreen() {
           }}
           ListHeaderComponent={failed ? (
             <Pressable onPress={refreshPage}><Text style={{ textAlign: 'center', color: colors.primary }}>加载失败，点击重试</Text></Pressable>
-          ) : null}
+          ) : undefined}
           ListFooterComponent={scope && loadedPage === pageKey && (offset > 0 || hasMore) ? (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 16 }}>
               <Pressable disabled={loading || offset === 0} onPress={() => changePage(offset - PAGE_SIZE)}>
@@ -339,7 +339,7 @@ export default function ManageFeedbacksScreen() {
                 <Text style={{ color: hasMore ? colors.primary : colors.textMuted }}>下一页</Text>
               </Pressable>
             </View>
-          ) : null}
+          ) : undefined}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <MaterialCommunityIcons name="message-outline" size={48} color={colors.textMuted} />

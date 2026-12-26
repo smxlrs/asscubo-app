@@ -203,8 +203,9 @@ function adminHarness(permissions, props = {}) {
   const auth = { user: { id: 'admin' }, hasAdminPermission: p => permissions.includes(p) };
   const screenModule = load('components/admin/UsageAnalyticsScreen.tsx', { react, '@expo/vector-icons': { MaterialCommunityIcons: 'Icon' },
     'react-native': { StyleSheet: { create: x => x }, Text: 'Text', View: 'View', Pressable: 'Pressable', ScrollView: 'ScrollView', TextInput: 'TextInput', ActivityIndicator: 'ActivityIndicator', Image: 'Image', Keyboard: { dismiss() {} }, BackHandler: { addEventListener: (_name, fn) => { backListeners.add(fn); return { remove: () => backListeners.delete(fn) }; } } },
-    'expo-router': { useIsFocused: () => focused, useFocusEffect: callback => react.useEffect(() => focused ? callback() : undefined, [callback, focused]), router: { canGoBack: () => true, back: () => navigation.push('back'), replace: route => navigation.push(route), push: route => navigation.push(route) } },
-    'expo-router/react-navigation': { usePreventRemove: (enabled, callback) => { prevention = { enabled, callback }; } }, 'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    'expo-router': { useIsFocused: () => focused, useFocusEffect: callback => react.useEffect(() => focused ? callback() : undefined, [callback, focused]), router: { canGoBack: () => true, back: () => navigation.push('back'), replace: route => navigation.push(route), push: route => navigation.push(route) },
+      usePreventRemove: (enabled, callback) => { prevention = { enabled, callback }; } },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '../../context/AuthContext': { useAuth: () => auth }, '../../context/ThemeContext': { useTheme: () => ({ colors: {} }) },
     '../../lib/toolUsageCatalog': catalog,
     '../../lib/avatarImageSource': avatarSource,

@@ -35,7 +35,7 @@ export default function LoginScreen() {
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [sendingOtp, setSendingOtp] = useState(false);
-  const otpInputRef = useRef<TextInput>(null);
+  const otpInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { remaining: countdown, startCooldown } = useOtpCooldown();
 
   const isSendDisabled = !email || countdown > 0 || sendingOtp;

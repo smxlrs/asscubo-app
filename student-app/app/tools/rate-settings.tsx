@@ -37,7 +37,7 @@ export default function RateSettingsScreen() {
   const [collapsedContinents, setCollapsedContinents] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>(DEFAULT_DISPLAYED_CURRENCY_CODES);
   const [showHomeRate, setShowHomeRate] = useState(true);
-  const searchInputRef = useRef<TextInput>(null);
+  const searchInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(DISPLAYED_CURRENCIES_STORAGE_KEY)

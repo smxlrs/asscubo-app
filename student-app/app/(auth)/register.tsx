@@ -67,7 +67,7 @@ export default function RegisterScreen() {
   const { signUp } = useAuth();
   const { colors, t, language } = useTheme();
   const insets = useSafeAreaInsets();
-  const emailInputRef = useRef<TextInput>(null);
+  const emailInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const reopenDomainAlertRef = useRef(false);
   const submitting = useRef(false);
   const showDomainAlert = () => Alert.alert(t('tip'), t('registrationUniversityEmail'), [

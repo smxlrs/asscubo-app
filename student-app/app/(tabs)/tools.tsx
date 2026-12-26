@@ -2,7 +2,7 @@ import { networkErrorText } from '../../lib/networkMessages';
 import { fetchWithDeadline, networkErrorKey, requireSuccessfulResponse } from '../../lib/network';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Dimensions, Animated as RNAnimated, BackHandler } from 'react-native';
-import { router, useNavigation } from 'expo-router';
+import { router, usePreventRemove } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -522,7 +522,6 @@ export default function ToolsScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [scrollEnabled, setScrollEnabled] = useState(true);
   const [isLoaded, setIsLoaded] = useState(false);
-  const navigation = useNavigation();
 
   const orderShared = useSharedValue(toolOrder);
   const activeIdShared = useSharedValue<string | null>(null);
@@ -566,16 +565,7 @@ export default function ToolsScreen() {
     return () => subscription.remove();
   }, [isEditing, exitEditing]);
 
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (event: any) => {
-      if (!isEditing) return;
-
-      event.preventDefault();
-      exitEditing();
-    });
-
-    return unsubscribe;
-  }, [navigation, isEditing, exitEditing]);
+  usePreventRemove(isEditing, exitEditing);
 
   useEffect(() => {
     const fetchRate = async () => {

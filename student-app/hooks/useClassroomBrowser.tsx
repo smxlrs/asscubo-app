@@ -12,7 +12,7 @@ export function useClassroomBrowser() {
   const [request, setRequest] = useState<Request | null>(null);
   const pending = useRef<Pending | null>(null);
   const sequence = useRef(0);
-  const webView = useRef<WebView>(null);
+  const webView = useRef<WebView<unknown>>(null);
   const finish = useCallback((id: number, data?: ClassroomData, error?: Error) => {
     const current = pending.current;
     if (!current || current.id !== id) return;
@@ -35,7 +35,7 @@ export function useClassroomBrowser() {
 
   const browser = request ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }}>
-    <WebView ref={webView} key={request.id} source={{ uri: CLASSROOM_ORIGIN + '/' }} javaScriptEnabled
+    <WebView<unknown> ref={webView} key={request.id} source={{ uri: CLASSROOM_ORIGIN + '/' }} javaScriptEnabled
       // The WebView library sends URLs outside originWhitelist to Linking.openURL
       // before calling our navigation callback. Route every URL to the strict guard instead.
       originWhitelist={['*']}

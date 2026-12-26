@@ -622,7 +622,7 @@ export default function BusBoardScreen() {
   const { colors, isDark, language, t } = useTheme();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
   const mapSource = useMemo(() => ({ html: getMapHtml(isDark, localized) }), [isDark, localized]);
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<WebView<unknown>>(null);
 
   // Input states
   const [stopCodeInput, setStopCodeInput] = useState('');
@@ -691,7 +691,7 @@ export default function BusBoardScreen() {
   // Map & Tab states
   const [activeTab, setActiveTab] = useState<'search' | 'map'>('search');
   const tabAnim = useRef(new Animated.Value(0)).current;
-  const mapScrollViewRef = useRef<ScrollView>(null);
+  const mapScrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [mapCenter, setMapCenter] = useState({ lat: 44.4949, lon: 11.3426 });
   const [mapReady, setMapReady] = useState(false);
   const hasAutoLocatedMapRef = useRef(false);
@@ -1808,7 +1808,7 @@ export default function BusBoardScreen() {
         <View style={{ flex: 1 }}>
           {/* Map Container - fills the whole screen under tabs */}
           <View style={{ flex: 1 }}>
-            <WebView
+            <WebView<unknown>
               ref={webViewRef}
               originWhitelist={['*']}
               source={mapSource}

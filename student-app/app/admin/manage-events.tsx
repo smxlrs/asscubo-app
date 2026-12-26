@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import DateTimePicker, { DateTimePickerChangeEvent } from '@react-native-community/datetimepicker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useNavigation } from 'expo-router';
+import { router, usePreventRemove } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -170,7 +170,6 @@ function registrationSubmitter(registration: RegistrationRow) {
 
 export default function ManageEventsScreen() {
   const { colors } = useTheme();
-  const navigation = useNavigation();
   const [events, setEvents] = useState<EventRow[]>([]);
   const [showDeleted, setShowDeleted] = useState(false);
   const visibleEvents = events.filter((item) => showDeleted ? !!item.deleted_at : !item.deleted_at);
@@ -266,21 +265,10 @@ export default function ManageEventsScreen() {
     setVehicleLookup({});
   }, []);
 
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (navigationEvent: any) => {
-      if (editing) {
-        navigationEvent.preventDefault();
-        cancelEditing();
-        return;
-      }
-      if (event) {
-        navigationEvent.preventDefault();
-        returnToEventList();
-      }
-    });
-
-    return unsubscribe;
-  }, [navigation, editing, event, cancelEditing, returnToEventList]);
+  usePreventRemove(editing || !!event, () => {
+    if (editing) cancelEditing();
+    else returnToEventList();
+  });
 
   const loadEvents = useCallback(async () => {
     setLoading(true);

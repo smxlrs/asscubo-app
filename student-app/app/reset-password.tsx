@@ -31,7 +31,7 @@ export default function ResetPasswordScreen() {
   const [recoveryReady, setRecoveryReady] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const recoveryClient = useRef<ReturnType<typeof createPasswordRecoveryClient> | null>(null);
-  const otpInputRef = useRef<TextInput>(null);
+  const otpInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { remaining, startCooldown } = useOtpCooldown();
 
   useEffect(() => () => {

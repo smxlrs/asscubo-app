@@ -7,7 +7,7 @@ type Props = Pick<ImageProps, 'source' | 'style' | 'resizeMode'> & { backgroundC
 
 export function LoadingImage(props: Props) {
   // Remount the state when a recycled card receives a different image URL.
-  const uri = typeof props.source === 'object' && !Array.isArray(props.source) ? props.source?.uri : props.source;
+  const uri = props.source && typeof props.source === 'object' && 'uri' in props.source ? props.source.uri : props.source;
   return <ImageWithPlaceholder key={String(uri)} {...props} />;
 }
 

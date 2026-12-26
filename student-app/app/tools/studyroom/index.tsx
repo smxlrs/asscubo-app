@@ -1,7 +1,7 @@
 import { networkErrorText } from '../../../lib/networkMessages';
 import React, { useEffect, useEffectEvent, useState, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, Linking, FlatList, RefreshControl, Animated, TextInput, Modal, Platform } from 'react-native';
-import { router, useNavigation, useLocalSearchParams } from 'expo-router';
+import { router, usePreventRemove, useLocalSearchParams } from 'expo-router';
 import ToolShareButton from '../../../components/ToolShareButton';
 import { shareLink } from '../../../lib/articleLinks';
 import { useTheme } from '../../../context/ThemeContext';
@@ -134,7 +134,6 @@ export default function StudyRoomsScreen() {
   const { sharedRoom } = useLocalSearchParams<{ sharedRoom?: string }>();
   const { colors, t, language } = useTheme();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
-  const navigation = useNavigation();
   const [headerHeight, setHeaderHeight] = useState(142);
   
   const [rooms, setRooms] = useState<RoomWithStatus[]>(() => STUDY_ROOMS.map(room => ({ ...room, status: null })));
@@ -204,19 +203,10 @@ export default function StudyRoomsScreen() {
     return false;
   }, [showSearch]);
 
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
-      if (showSearch && Platform.OS === 'ios') {
-        e.preventDefault();
-        setShowSearch(false);
-        setSearchQuery('');
-      }
-    });
-
-    return () => {
-      unsubscribe();
-    };
-  }, [showSearch, navigation]);
+  usePreventRemove(showSearch && Platform.OS === 'ios', () => {
+    setShowSearch(false);
+    setSearchQuery('');
+  });
 
   const sortedRooms = useMemo(() => {
     return [...rooms].sort((a, b) => {

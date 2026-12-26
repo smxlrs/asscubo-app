@@ -241,7 +241,7 @@ function RefreshHeader({
   );
 }
 
-export const PremiumScrollView = React.forwardRef<ScrollView, PremiumScrollViewProps>(
+export const PremiumScrollView = React.forwardRef<React.ComponentRef<typeof ScrollView>, PremiumScrollViewProps>(
   ({ refreshing, onRefresh, children, topInset, ...props }, ref) => {
     const { colors } = useTheme();
     const pullAnim = useRef(new Animated.Value(0)).current;

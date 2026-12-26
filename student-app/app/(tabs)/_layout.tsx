@@ -1,10 +1,10 @@
 import { useStoreUpdateAvailable } from '../../hooks/useStoreUpdateAvailable';
 import { Tabs, router } from 'expo-router';
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { NativeTabs } from 'expo-router/native-tabs';
 import { View, Text, Animated, StyleSheet, Easing, Pressable, Platform, Dimensions, LayoutChangeEvent } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import React, { useRef, useEffect, useState } from 'react';
-import { useQuickActionRouting } from 'expo-quick-actions/router';
+import { useQuickActionRouting } from '../../lib/quickActions';
 import Reanimated, { runOnJS, useSharedValue, useAnimatedStyle, withSpring, interpolateColor } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';

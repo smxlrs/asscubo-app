@@ -5,10 +5,10 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const plugin = require('../plugins/withIosPodDeploymentTarget');
 async function template() {
-  // Unmodified Podfile from expo@56.0.11/template.tgz.
-  return fs.readFileSync(path.join(__dirname, 'fixtures/expo56.Podfile'), 'utf8');
+  // Unmodified Podfile from expo@58.1.5/template.tgz.
+  return fs.readFileSync(path.join(__dirname, 'fixtures/expo58.Podfile'), 'utf8');
 }
-test('patch applies to installed Expo56 template and covers resource bundle configurations', async () => {
+test('patch applies to the Expo 58 template and covers resource bundle configurations', async () => {
   const original = await template();
   const result = plugin.patchPodfile(original);
   assert.equal((result.match(/post_install do/g) || []).length, 1);
