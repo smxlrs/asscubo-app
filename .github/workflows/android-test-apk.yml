@@ -1,0 +1,86 @@
+name: 安卓测试 APK（可共存）
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: student-app
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: student-app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Configure the separate test app
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = 'app.json';
+          const config = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const app = config.expo;
+          app.name = '博学测试版';
+          app.scheme = 'union-app-preview';
+          app.android.package = 'com.asscuboxue.app.preview';
+          app.android.versionCode = Number(process.env.GITHUB_RUN_NUMBER);
+          delete app.android.intentFilters;
+          delete app.android.googleServicesFile;
+          app.updates = { enabled: false };
+          app.extra = { ...app.extra, androidTestBuild: true };
+          fs.writeFileSync(path, JSON.stringify(config, null, 2) + '\n');
+          NODE
+
+      - name: Build a standalone test APK
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          set -euo pipefail
+          : "${EXPO_PUBLIC_SUPABASE_URL:?Missing EXPO_PUBLIC_SUPABASE_URL}"
+          : "${EXPO_PUBLIC_SUPABASE_ANON_KEY:?Missing EXPO_PUBLIC_SUPABASE_ANON_KEY}"
+          npx expo prebuild --platform android --clean --no-install
+          # Expo's generated release variant uses the template's debug key.
+          android/gradlew --no-daemon --stacktrace -p android assembleRelease
+          apk_dir=android/app/build/outputs/apk/release
+          APK_DIR="$apk_dir" node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const dir = process.env.APK_DIR;
+          const result = JSON.parse(fs.readFileSync(path.join(dir, 'output-metadata.json'), 'utf8'));
+          if (result.applicationId !== 'com.asscuboxue.app.preview') {
+            throw new Error('The APK does not have the dedicated test package name');
+          }
+          fs.copyFileSync(path.join(dir, result.elements[0].outputFile), 'boxue-test.apk');
+          NODE
+
+      - name: Upload the test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: boxue-android-test-${{ github.run_number }}
+          path: student-app/boxue-test.apk
+          if-no-files-found: error
+          retention-days: 7
