@@ -29,7 +29,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Check the runner's Android SDK
+        run: test -x "${ANDROID_HOME:?Android SDK is not configured}/platform-tools/adb"
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
