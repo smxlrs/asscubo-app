@@ -16,7 +16,7 @@ interface LicenseItem {
 const LICENSES: LicenseItem[] = [
   {
     name: 'React',
-    version: '19.2.3',
+    version: '19.3.0',
     license: 'MIT',
     copyright: 'Copyright (c) Meta Platforms, Inc. and affiliates.',
     description: 'A JavaScript library for building user interfaces.',
@@ -24,7 +24,7 @@ const LICENSES: LicenseItem[] = [
   },
   {
     name: 'React Native',
-    version: '0.85.3',
+    version: '0.88.2',
     license: 'MIT',
     copyright: 'Copyright (c) Meta Platforms, Inc. and affiliates.',
     description: 'A framework for building native applications using React.',
@@ -32,7 +32,7 @@ const LICENSES: LicenseItem[] = [
   },
   {
     name: 'Expo Suite',
-    version: 'SDK 56',
+    version: 'SDK 58',
     license: 'MIT',
     copyright: 'Copyright (c) 650 Industries, Inc.',
     description: 'An open-source platform for making universal native apps with React.',
@@ -48,7 +48,7 @@ const LICENSES: LicenseItem[] = [
   },
   {
     name: 'React Native Reanimated',
-    version: '4.3.1',
+    version: '4.7.1',
     license: 'MIT',
     copyright: 'Copyright (c) 2016 Software Mansion.',
     description: 'A powerful animation library for React Native.',

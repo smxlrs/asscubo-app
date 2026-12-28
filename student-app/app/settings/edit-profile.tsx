@@ -279,7 +279,7 @@ export default function EditProfileScreen() {
   const [modalPassword, setModalPassword] = useState('');
   const [modalConfirmPassword, setModalConfirmPassword] = useState('');
   const [modalOtp, setModalOtp] = useState('');
-  const otpInputRef = useRef<TextInput>(null);
+  const otpInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
   

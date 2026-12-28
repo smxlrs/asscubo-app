@@ -93,7 +93,7 @@ export default function ArticleDetailScreen() {
   const [article, setArticle] = useState<ArticleData | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [revision, setRevision] = useState(0);
-  const webView = useRef<WebView>(null);
+  const webView = useRef<WebView<unknown>>(null);
   const menuProgress = useRef(new Animated.Value(0)).current;
 
   const closeMenu = useCallback(() => {
@@ -350,7 +350,7 @@ export default function ArticleDetailScreen() {
         </View>
 
         {/* WebView */}
-        <WebView
+        <WebView<unknown>
           ref={webView}
           originWhitelist={['*']}
           source={{ uri: article.link }}

@@ -742,7 +742,7 @@ export default function EmptyClassroomScreen() {
     return LOCALIZED_STRINGS[activeLang]?.[key] || LOCALIZED_STRINGS['zh'][key] || key;
   };
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [listHeaderY, setListHeaderY] = useState(0);
   const hasAutoScrolled = useRef(false);
 

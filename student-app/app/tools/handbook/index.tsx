@@ -19,7 +19,7 @@ import {
   PanResponder,
   Modal
 } from 'react-native';
-import { router, useNavigation } from 'expo-router';
+import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { MaterialIcons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -578,8 +578,8 @@ export default function HandbookReaderScreen() {
   const settingsAnimation = useRef(new Animated.Value(0)).current;
 
   // Ref to ScrollView to scroll to top when changing chapters
-  const scrollViewRef = useRef<ScrollView>(null);
-  const drawerScrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const drawerScrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const groupYPositions = useRef<{ [key: string]: number }>({});
   const childYPositions = useRef<{ [key: string]: number }>({});
   const drawerScrollY = useRef<number>(-1);
@@ -741,7 +741,7 @@ export default function HandbookReaderScreen() {
     });
   }, [navigation, isSearchOpen, isDrawerOpen, isSettingsOpen]);
 
-  useAndroidBackHandler(() => {
+  const closeOpenPanel = () => {
     if (isSearchOpen) {
       setIsSearchOpen(false);
       setSearchQuery('');
@@ -757,32 +757,9 @@ export default function HandbookReaderScreen() {
       return true;
     }
     return false;
-  }, [isSearchOpen, isDrawerOpen, isSettingsOpen]);
-
-  // Handle swipe back (iOS) fallback
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
-      if (Platform.OS !== 'ios') return; // Only prevent default on iOS swipe-back
-      if (isSearchOpen) {
-        e.preventDefault();
-        setIsSearchOpen(false);
-        setSearchQuery('');
-        setSearchResults([]);
-        return;
-      }
-      if (isDrawerOpen) {
-        e.preventDefault();
-        closeDrawer();
-        return;
-      }
-      if (isSettingsOpen) {
-        e.preventDefault();
-        closeSettings();
-        return;
-      }
-    });
-    return unsubscribe;
-  }, [navigation, isSearchOpen, isDrawerOpen, isSettingsOpen]);
+  };
+  useAndroidBackHandler(closeOpenPanel, [isSearchOpen, isDrawerOpen, isSettingsOpen]);
+  usePreventRemove(Platform.OS === 'ios' && (isSearchOpen || isDrawerOpen || isSettingsOpen), closeOpenPanel);
 
   // Mutable ref to avoid stale closure inside PanResponder
   const searchStateRef = useRef({ isSearchOpen });
@@ -972,7 +949,7 @@ export default function HandbookReaderScreen() {
             style={[styles.inlineImage, { backgroundColor: 'transparent' }]} 
             selectedTheme={selectedTheme}
             onPress={() => {
-              const uri = imageSource.uri || (typeof imageSource === 'number' ? Image.resolveAssetSource(imageSource).uri : null);
+              const uri = typeof imageSource === 'number' ? Image.resolveAssetSource(imageSource)?.uri : imageSource.uri;
               if (uri) {
                 setZoomImageUrl(uri);
               }

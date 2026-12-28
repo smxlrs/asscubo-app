@@ -212,7 +212,7 @@ export default function NotificationsScreen() {
             />
           }
           ListFooterComponent={
-            loadingMore ? <ActivityIndicator style={{ paddingVertical: 12 }} color={colors.primary} /> : null
+            loadingMore ? <ActivityIndicator style={{ paddingVertical: 12 }} color={colors.primary} /> : undefined
           }
           ListEmptyComponent={
             <View style={styles.empty}>

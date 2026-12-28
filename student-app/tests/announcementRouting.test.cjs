@@ -75,3 +75,35 @@ test('quick action opens the same stack page and articles keep their own destina
   assert.equal(shortcuts.find(item => item.id === 'announcements').href, '/announcements');
   assert.equal(shortcuts.find(item => item.id === 'articles').href, '/(tabs)/notifications');
 });
+
+test('native shortcuts navigate through the public router and cancel pending navigation on cleanup', () => {
+  const file = path.join(__dirname, '..', 'lib', 'quickActions.ts');
+  const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const visited = [];
+  let listen, pending, cleanup, removed;
+  const modules = {
+    react: { useEffect: effect => { cleanup = effect(); } },
+    'expo-router': { router: { navigate: (href, options) => visited.push([href, options.withAnchor]) } },
+    'expo-quick-actions': {
+      initial: { id: 'articles' },
+      addListener: callback => { listen = callback; return { remove: () => { removed = true; } }; },
+    },
+  };
+  const exports = {};
+  vm.runInNewContext(source, {
+    exports, require: name => modules[name] ?? {},
+    setTimeout: task => { pending = task; return 1; },
+    clearTimeout: () => { pending = undefined; },
+  });
+  exports.useQuickActionRouting();
+  pending();
+  listen({ id: 'announcements' });
+  pending();
+  assert.deepEqual(visited, [['/(tabs)/notifications', true], ['/announcements', true]]);
+  listen({ id: 'bus' });
+  cleanup();
+  assert.equal(pending, undefined);
+  assert.equal(removed, true);
+});

@@ -12,7 +12,7 @@ import {
   Dimensions,
   StatusBar,
 } from 'react-native';
-import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { router, useFocusEffect, usePreventRemove } from 'expo-router';
 import { useTheme, Language } from '../../../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -676,10 +676,10 @@ export default function DictionaryScreen() {
   const [collapsedDicts, setCollapsedDicts] = useState<{ [dictId: string]: boolean }>({});
   const collapsedDictsRef = useRef<{ [dictId: string]: boolean }>({});
 
-  const textInputRef = useRef<TextInput>(null);
+  const textInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const currentSearchRef = useRef(0);
   useEffect(() => () => { currentSearchRef.current++; }, []);
-  const webviewRef = useRef<WebView>(null);
+  const webviewRef = useRef<WebView<unknown>>(null);
   const initialDefinitionsRef = useRef<{ dict_id: string; definition: string }[]>([]);
 
   // Filter enabled dictionaries IDs in order
@@ -982,20 +982,7 @@ export default function DictionaryScreen() {
     textInputRef.current?.focus();
   };
 
-  const navigation = useNavigation();
-
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
-      // If there is an active word showing definitions, intercept the back action,
-      // clear the search to go back to the wait-for-input state, and prevent screen exit.
-      if (activeWord) {
-        e.preventDefault();
-        handleClearSearch();
-      }
-    });
-
-    return unsubscribe;
-  }, [navigation, activeWord]);
+  usePreventRemove(!!activeWord, handleClearSearch);
 
   const handleWebViewMessage = (event: any) => {
     try {
@@ -1113,7 +1100,7 @@ export default function DictionaryScreen() {
                 </Pressable>
               )}
               ListEmptyComponent={
-                loadingSuggestions ? null : (
+                loadingSuggestions ? undefined : (
                   <View style={styles.paddingContainer}>
                     <Text style={[styles.hintText, { color: colors.textMuted }]}>{ls('noSuggestions').replace('{query}', searchQuery)}</Text>
                   </View>
@@ -1177,7 +1164,7 @@ export default function DictionaryScreen() {
                   </View>
 
                   {(definitions.length > 0 || backgroundSearching) ? (
-                    <WebView
+                    <WebView<unknown>
                       ref={webviewRef}
                       style={{ flex: 1, backgroundColor: 'transparent' }}
                       source={{ html: webViewHtml }}

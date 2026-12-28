@@ -222,12 +222,12 @@ export function HandbookMarkdownEditor({ value, onChange, onBusyChange, chapters
   preview?: boolean;
   enableChapterLinks?: boolean;
   inputPlaceholder?: string;
-  onEditorFocus?: (input: TextInput | null) => void;
+  onEditorFocus?: (input: React.ComponentRef<typeof TextInput> | null) => void;
   onEditorBlur?: () => void;
 }) {
   const { colors } = useTheme();
-  const input = useRef<TextInput>(null);
-  const contentScroll = useRef<ScrollView>(null);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const contentScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const previousPreview = useRef(preview);
   const scrollY = useRef(0);
   const restoreScroll = useRef(false);

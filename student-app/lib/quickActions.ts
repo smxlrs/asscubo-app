@@ -1,6 +1,8 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as QuickActions from 'expo-quick-actions';
+import { useEffect } from 'react';
+import { router, type Href } from 'expo-router';
 
 export interface QuickActionConfig {
   id: string;
@@ -88,6 +90,25 @@ export const ALL_QUICK_ACTIONS: QuickActionConfig[] = [
 
 export const DEFAULT_QUICK_ACTIONS = ['dictionary', 'bus', 'handbook', 'settings'];
 const STORAGE_KEY = '@ag_quick_actions';
+
+// Use the public router API instead of the shortcut package's private Expo Router import.
+export function useQuickActionRouting() {
+  useEffect(() => {
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const navigate = (action: QuickActions.Action) => {
+      const shortcut = ALL_QUICK_ACTIONS.find(item => item.id === action.id);
+      if (!shortcut) return;
+      clearTimeout(pending);
+      pending = setTimeout(() => router.navigate(shortcut.href as Href, { withAnchor: true }), 0);
+    };
+    if (QuickActions.initial) navigate(QuickActions.initial);
+    const subscription = QuickActions.addListener(navigate);
+    return () => {
+      clearTimeout(pending);
+      subscription.remove();
+    };
+  }, []);
+}
 
 /**
  * Get the saved quick action IDs from AsyncStorage.

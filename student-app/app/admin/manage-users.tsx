@@ -157,8 +157,8 @@ export default function ManageUsersScreen() {
             <Pressable onPress={() => setRefresh(count => count + 1)} accessibilityRole="button">
               <Text style={[styles.emptyText, { color: colors.primary }]}>加载失败，点击重试</Text>
             </Pressable>
-          ) : null}
-          ListEmptyComponent={scope && !failed ? <Text style={[styles.emptyText, { color: colors.textSecondary }]}>没有匹配的用户</Text> : null}
+          ) : undefined}
+          ListEmptyComponent={scope && !failed ? <Text style={[styles.emptyText, { color: colors.textSecondary }]}>没有匹配的用户</Text> : undefined}
           ListFooterComponent={page && (offset > 0 || page.hasMore) ? (
             <View style={styles.paging}>
               <Pressable disabled={loading || offset === 0} onPress={() => changePage(offset - PAGE_SIZE)} accessibilityRole="button">
@@ -169,7 +169,7 @@ export default function ManageUsersScreen() {
                 <Text style={{ color: page.hasMore ? colors.primary : colors.textMuted }}>下一页</Text>
               </Pressable>
             </View>
-          ) : null}
+          ) : undefined}
         />
       )}
     </SafeAreaView>

@@ -2,7 +2,7 @@ import { checkStoreUpdateOnColdStart } from '../lib/storeUpdate';
 import React, { useEffect, useState, useRef } from 'react';
 import { initLogger, recordDebugEvent } from '../lib/logger';
 initLogger();
-import { Stack, router, usePathname, useRootNavigationState } from 'expo-router';
+import { Stack, router, usePathname, useRootNavigationState, ThemeProvider as NavigationProvider, DefaultTheme, DarkTheme } from 'expo-router';
 import { createNotificationResponseQueue } from '../lib/notificationNavigation';
 import { UsageAnalyticsObserver } from '../components/UsageAnalyticsObserver';
 import { StatusBar } from 'expo-status-bar';
@@ -10,7 +10,6 @@ import { AppState, Platform, BackHandler, ToastAndroid, View, Text, Pressable, S
 import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
-import { ThemeProvider as NavigationProvider, DefaultTheme, DarkTheme } from 'expo-router/react-navigation';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CustomAlertModal } from '../components/CustomAlertModal';
@@ -171,7 +170,7 @@ function AppContent() {
   }, [t]);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || Constants.expoConfig?.extra?.androidTestBuild === true) return;
     let active = true;
     let changedToken: import('expo-notifications').DevicePushToken | undefined;
     const registration = createPushRegistrationScheduler(async () => {

@@ -44,7 +44,7 @@ export default function AnnouncementsScreen() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [search, setSearch] = useState('');
   const [isSearching, setIsSearching] = useState(false);
-  const searchInputRef = useRef<TextInput>(null);
+  const searchInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const feed = usePublicationFeed({ kind: 'all', category: selectedCategory, search }, user?.id ?? null);
   const { items: displayItems, loading, refreshing, loadingMore, hasError, errorReason } = feed;
   const onRefresh = () => { void feed.refresh(); };
@@ -202,7 +202,7 @@ export default function AnnouncementsScreen() {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
           }
           ListFooterComponent={
-            loadingMore ? <ActivityIndicator style={{ paddingVertical: 12 }} color={colors.primary} /> : null
+            loadingMore ? <ActivityIndicator style={{ paddingVertical: 12 }} color={colors.primary} /> : undefined
           }
           ListEmptyComponent={
             <View style={styles.empty}>

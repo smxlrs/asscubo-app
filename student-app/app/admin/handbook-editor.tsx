@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -8,7 +8,6 @@ import { supabase } from '../../lib/supabase';
 import { TypedDeleteConfirmationModal } from '../../components/TypedDeleteConfirmationModal';
 import { HandbookMarkdownEditor } from '../../components/HandbookMarkdownEditor';
 
-import { usePreventRemove } from 'expo-router/react-navigation';
 
 type Chapter = {
   id: string;
@@ -119,12 +118,14 @@ export default function HandbookEditorScreen() {
   const currentSnapshot = JSON.stringify({ title, orderIndex, contentType, contentUrl, contentBody, parentId, published });
   const isDirty = initialSnapshot !== '' && currentSnapshot !== initialSnapshot;
 
-  const navigation = useNavigation();
-  usePreventRemove(isDirty || saving || uploading, ({ data }) => {
+  usePreventRemove(isDirty || saving || uploading, ({ repeat }) => {
     if (saving || uploading) return;
     Alert.alert('改动未保存，是否确认退出？', undefined, [
       { text: '返回编辑', style: 'cancel' },
-      { text: '确认退出', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      { text: '确认退出', style: 'destructive', onPress: () => {
+        setInitialSnapshot(currentSnapshot);
+        repeat();
+      } },
     ]);
   });
   const cancelEditing = () => {
