@@ -6,7 +6,7 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v58.0.0/ before 
 
 - **Articles vs. Notifications Separation**:
   - The "Articles" tab screen in the code is [notifications.tsx](file:///i:/PARTTIME/AG/student-app/app/(tabs)/notifications.tsx) (translated to Chinese as "文章"). It fetches WeChat articles exclusively from the `articles` table in Supabase.
-  - The "News & Notifications" feed is [announcements.tsx](file:///i:/PARTTIME/AG/student-app/app/(tabs)/announcements.tsx) (translated to Chinese as "动态与通知"). It displays both articles and notifications.
+  - The "News & Notifications" feed is [announcements.tsx](app/announcements.tsx) (translated to Chinese as "动态与通知"). It displays both articles and notifications.
   - In the Admin panel, "管理已有文章及分类" ([manage-articles.tsx](file:///i:/PARTTIME/AG/student-app/app/admin/manage-articles.tsx)) acts on the `articles` table, and "管理已有通知及分类" ([manage-notifications.tsx](file:///i:/PARTTIME/AG/student-app/app/admin/manage-notifications.tsx)) acts on the `notifications` table.
   - These two concepts (Articles/文章 and Notifications/通知) must remain completely decoupled. Modifying or deleting notifications must never alter the `articles` table or affect the Articles tab.
 

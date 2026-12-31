@@ -16,6 +16,7 @@
         "image": "latest"
       },
       "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1",
         "simulator": false
       }
     },
@@ -28,6 +29,7 @@
         "EXPO_NO_UPDATES": "1"
       },
       "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1",
         "simulator": false,
         "enterpriseProvisioning": "adhoc"
       }
@@ -41,6 +43,7 @@
         "EXPO_NO_UPDATES": "1"
       },
       "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1",
         "simulator": true
       }
     },

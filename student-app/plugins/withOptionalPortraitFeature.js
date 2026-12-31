@@ -1,4 +1,4 @@
-const { withAndroidManifest } = require('@expo/config-plugins');
+const { withAndroidManifest } = require('expo/config-plugins');
 
 // Preserve the portrait UI without making portrait hardware an installation requirement.
 // Keep this in a config plugin because the native Android project is generated.
