@@ -1,7 +1,7 @@
 import { networkErrorText } from '../../lib/networkMessages';
 import { fetchWithDeadline, networkErrorKey, requireSuccessfulResponse } from '../../lib/network';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Dimensions, Animated as RNAnimated, BackHandler } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions, Animated as RNAnimated, BackHandler } from 'react-native';
 import { router, usePreventRemove } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,11 +27,8 @@ import Animated, {
   useFrameCallback
 } from 'react-native-reanimated';
 
-const { width } = Dimensions.get('window');
-const cardWidth = (width - 48) / 2;
 const COLUMNS = 2;
 const GAP = 16;
-const colWidth = cardWidth + GAP;
 const rowHeight = 200;
 
 const TOOLS_ORDER_KEY = '@ag_tools_order';
@@ -47,7 +44,7 @@ type ToolItem = {
   color: string;
 };
 
-const getPosition = (index: number) => {
+const getPosition = (index: number, colWidth: number) => {
   'worklet';
   const col = index % COLUMNS;
   const row = Math.floor(index / COLUMNS);
@@ -265,6 +262,8 @@ interface DraggableCardProps {
   scrollY: SharedValue<number>;
   scrollViewHeight: SharedValue<number>;
   gridTopOffset: SharedValue<number>;
+  colWidth: number;
+  cardWidth: number;
 }
 
 function DraggableCard({
@@ -286,6 +285,8 @@ function DraggableCard({
   scrollY,
   scrollViewHeight,
   gridTopOffset,
+  colWidth,
+  cardWidth,
 }: DraggableCardProps) {
   const { tabGestureActive } = useTheme();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
@@ -335,7 +336,7 @@ function DraggableCard({
     const scale = withSpring(isDragging ? 1.06 : 1.0, { damping: 15, stiffness: 150 });
     const zIndex = isDragging ? 999 : 1;
 
-    const pos = getPosition(cardIndex.value);
+    const pos = getPosition(cardIndex.value, colWidth);
     // Reordering can stay lively while editing, but must settle immediately when editing ends.
     const animatePosition = isEditingShared.value && isMounted.value;
     const tx = isDragging ? dragX.value : (animatePosition ? withSpring(pos.x, { damping: 22, stiffness: 220 }) : pos.x);
@@ -431,7 +432,7 @@ function DraggableCard({
       }
       runOnJS(onDragStart)();
       activeIdShared.value = id;
-      const pos = getPosition(cardIndex.value);
+      const pos = getPosition(cardIndex.value, colWidth);
       startX.value = pos.x;
       startY.value = pos.y;
       dragX.value = pos.x;
@@ -464,7 +465,7 @@ function DraggableCard({
 
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View style={[styles.cardContainer, animatedStyle]}>
+      <Animated.View style={[styles.cardContainer, { width: cardWidth }, animatedStyle]}>
         <Pressable
           style={({ pressed }) => [
             styles.card,
@@ -514,6 +515,9 @@ function DraggableCard({
 }
 
 export default function ToolsScreen() {
+  const { width } = useWindowDimensions();
+  const cardWidth = (width - 48) / 2;
+  const colWidth = cardWidth + GAP;
   const { colors, t, tabBarStyle, tabOpacities, isDark, language } = useTheme();
   const localized = LOCALIZED[language as keyof typeof LOCALIZED] || LOCALIZED.zh;
   const [eurToCny, setEurToCny] = useState<number | null>(null);
@@ -678,6 +682,8 @@ export default function ToolsScreen() {
                     scrollY={scrollY}
                     scrollViewHeight={scrollViewHeight}
                     gridTopOffset={gridTopOffset}
+                    colWidth={colWidth}
+                    cardWidth={cardWidth}
                     onDragStart={() => {
                       setScrollEnabled(false);
                     }}
@@ -752,7 +758,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   cardContainer: {
-    width: cardWidth,
     height: 180,
     position: 'absolute',
     left: 0,

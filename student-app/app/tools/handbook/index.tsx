@@ -7,7 +7,7 @@ import {
   ScrollView, 
   View, 
   Animated, 
-  Dimensions, 
+  useWindowDimensions,
   ActivityIndicator, 
   StatusBar,
   Image,
@@ -31,9 +31,6 @@ import { supabase } from '../../../lib/supabase';
 import { parseHandbookTable } from '../../../lib/handbookTable';
 import { HANDBOOK_TEXT_BREAK_PROPS, hyphenateHandbookText, normalizeHandbookSoftBreaks } from '../../../lib/handbookTypography';
 import { HandbookTableView } from '../../../components/HandbookTableView';
-
-const { width, height } = Dimensions.get('window');
-const DRAWER_WIDTH = width * 0.75;
 
 type Chapter = {
   id: string;
@@ -439,6 +436,8 @@ const findChapterByTarget = (target: string, allChapters: Chapter[]): Chapter | 
 };
 
 export default function HandbookReaderScreen() {
+  const { width } = useWindowDimensions();
+  const DRAWER_WIDTH = width * 0.75;
   const { colors, isDark, t } = useTheme();
   const [errorReason, setErrorReason] = useState('requestErrorUnknown');
   const navigation = useNavigation();
@@ -946,7 +945,7 @@ export default function HandbookReaderScreen() {
           <AutoHeightImage 
             source={imageSource} 
             alt={alt}
-            style={[styles.inlineImage, { backgroundColor: 'transparent' }]} 
+            style={[styles.inlineImage, { backgroundColor: 'transparent', width: width - 48, height: (width - 48) * 0.6 }]}
             selectedTheme={selectedTheme}
             onPress={() => {
               const uri = typeof imageSource === 'number' ? Image.resolveAssetSource(imageSource)?.uri : imageSource.uri;
@@ -1368,7 +1367,7 @@ export default function HandbookReaderScreen() {
           <Pressable style={styles.drawerOverlay} onPress={closeDrawer}>
             <Animated.View style={[styles.overlayBg, { opacity: overlayOpacity }]} />
           </Pressable>
-          <Animated.View style={[styles.drawerContainer, { transform: [{ translateX: drawerTranslateX }], backgroundColor: selectedTheme.surfaceColor, borderRightColor: selectedTheme.borderColor }]}>
+          <Animated.View style={[styles.drawerContainer, { width: DRAWER_WIDTH, transform: [{ translateX: drawerTranslateX }], backgroundColor: selectedTheme.surfaceColor, borderRightColor: selectedTheme.borderColor }]}>
             <SafeAreaView style={{ flex: 1 }} edges={['top']}>
               <View style={[styles.drawerHeader, { borderBottomColor: selectedTheme.borderColor }]}>
                 <Text style={[styles.drawerHeaderTitle, { color: selectedTheme.textColor }]}>新生手册目录</Text>
@@ -1930,7 +1929,6 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    width: DRAWER_WIDTH,
     borderRightWidth: 1,
     shadowColor: '#000',
     shadowOffset: { width: 4, height: 0 },
@@ -2131,8 +2129,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   inlineImage: {
-    width: width - 48,
-    height: (width - 48) * 0.6,
     borderRadius: 12,
   },
   imageAlt: {

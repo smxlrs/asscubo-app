@@ -13,7 +13,6 @@ import {
   RefreshControl,
   Alert,
   Modal,
-  Dimensions,
   Animated,
   Platform
 } from 'react-native';
@@ -39,8 +38,6 @@ import {
 } from '../../../lib/viaggiaTrenoService';
 import { MarqueeText } from '../../../components/MarqueeText';
 import { TrainIdentity } from '../../../components/train/TrainIdentity';
-
-const { width } = Dimensions.get('window');
 
 const getPlatformDisplayInfo = (scheduled: string, actual: string) => {
   const schedClean = cleanPlatform(scheduled);

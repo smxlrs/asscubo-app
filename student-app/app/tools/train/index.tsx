@@ -12,7 +12,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Keyboard,
-  Dimensions,
+  useWindowDimensions,
   Linking,
   Modal,
   Animated
@@ -34,8 +34,6 @@ import {
 } from '../../../lib/viaggiaTrenoService';
 import { stations } from '../../../assets/stations';
 import { TrainIdentity } from '../../../components/train/TrainIdentity';
-
-const { width } = Dimensions.get('window');
 
 const LOCALIZED: Record<Language, Record<string, string>> = {
   zh: {
@@ -157,6 +155,7 @@ const RECENT_TRAINS_KEY = '@ag_recent_trains';
 const RECENT_STATIONS_KEY = '@ag_recent_stations';
 
 export default function TrainToolIndex() {
+  const { width } = useWindowDimensions();
   const { colors, language } = useTheme();
   
   // Localizer
@@ -165,8 +164,19 @@ export default function TrainToolIndex() {
   };
 
   const [activeTab, setActiveTab] = useState<'train' | 'station'>('train');
+  const activeTabRef = useRef(activeTab);
   const scrollViewRef = useRef<any>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  useEffect(() => {
+    const x = activeTabRef.current === 'station' ? width : 0;
+    scrollViewRef.current?.scrollTo({ x, animated: false });
+    scrollX.setValue(x);
+  }, [width, scrollX]);
 
   const translateX = scrollX.interpolate({
     inputRange: [0, width],

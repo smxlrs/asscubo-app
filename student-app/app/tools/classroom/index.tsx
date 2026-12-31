@@ -13,7 +13,6 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
-  Dimensions,
   Animated,
   Platform,
   Linking,
@@ -29,8 +28,6 @@ import { useTheme, Language } from '../../../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAndroidBackHandler } from '../../../hooks/useAndroidBackHandler';
-
-const { width } = Dimensions.get('window');
 
 // TypeScript Types
 interface Building {

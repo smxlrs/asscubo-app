@@ -6,16 +6,15 @@ import {
   Modal, 
   TouchableOpacity, 
   Animated, 
-  Dimensions, 
+  useWindowDimensions,
   TouchableWithoutFeedback
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { customAlertManager, AlertButton, AlertIcon } from '../lib/customAlert';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
 export function CustomAlertModal() {
+  const { width } = useWindowDimensions();
   const { colors, isDark, t } = useTheme();
   const [renderedConfig, setRenderedConfig] = useState<any>(null);
   const [visible, setVisible] = useState(false);
@@ -117,7 +116,8 @@ export function CustomAlertModal() {
                 { 
                   backgroundColor: colors.surfaceElevated || (isDark ? '#1C1C1C' : '#FFFFFF'),
                   borderColor: colors.border,
-                  transform: [{ scale: scaleAnim }]
+                  transform: [{ scale: scaleAnim }],
+                  maxWidth: width > 400 ? 376 : width - 32,
                 }
               ]}
             >
@@ -208,7 +208,6 @@ export const customAlertStyles = StyleSheet.create({
   },
   alertCard: {
     width: '100%',
-    maxWidth: SCREEN_WIDTH > 400 ? 376 : SCREEN_WIDTH - 32,
     borderRadius: 20,
     // Text glyphs do not fill their line boxes. These values keep the visible
     // top and bottom whitespace visually aligned with the 24dp side padding.

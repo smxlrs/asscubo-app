@@ -9,7 +9,7 @@ import {
   Pressable,
   ActivityIndicator,
   RefreshControl,
-  Dimensions,
+  useWindowDimensions,
   ScrollView,
   Animated,
   Platform
@@ -37,8 +37,6 @@ import {
 } from '../../../lib/viaggiaTrenoService';
 import { MarqueeText } from '../../../components/MarqueeText';
 import { TrainIdentity } from '../../../components/train/TrainIdentity';
-const { width } = Dimensions.get('window');
-
 const LOCALIZED: Record<Language, Record<string, string>> = {
   zh: {
     title: '车站大盘',
@@ -196,6 +194,7 @@ const getPlatformDisplayInfo = (scheduled: string, actual: string) => {
 };
 
 export default function StationBoardScreen() {
+  const { width } = useWindowDimensions();
   const { colors, language } = useTheme();
   
   // Local params
@@ -217,6 +216,8 @@ export default function StationBoardScreen() {
   };
 
   const [boardMode, setBoardMode] = useState<'departures' | 'arrivals'>(requestedMode);
+  const boardModeRef = useRef(boardMode);
+  boardModeRef.current = boardMode;
   const [departures, setDepartures] = useState<VtBoardEntry[]>([]);
   const [arrivals, setArrivals] = useState<VtBoardEntry[]>([]);
   const [loadingDep, setLoadingDep] = useState(true);
@@ -316,6 +317,12 @@ export default function StationBoardScreen() {
     }, 100);
     return () => clearTimeout(timer);
   }, [stationID, requestedMode, linkVisit, scrollX]);
+
+  useEffect(() => {
+    const x = boardModeRef.current === 'arrivals' ? width : 0;
+    scrollViewRef.current?.scrollTo({ x, animated: false });
+    scrollX.setValue(x);
+  }, [width, scrollX]);
 
   const checkStarredStatus = async () => {
     if (!stationID) return;

@@ -11,7 +11,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Animated,
-  Dimensions,
+  useWindowDimensions,
   Platform,
   Modal,
   PanResponder,
@@ -38,8 +38,6 @@ import {
 import { getTperServiceAlerts, TperServiceAlert } from '../../../lib/tperAlertsService';
 import { COLORS, FONTS, SIZES, SPACING, RADIUS, SHADOWS } from '../../../constants/theme';
 import { MarqueeText } from '../../../components/MarqueeText';
-
-const { width } = Dimensions.get('window');
 
 const FAVORITES_KEY = '@ag_bus_favorites';
 const RECENTS_KEY = '@ag_bus_recents';
@@ -616,6 +614,7 @@ const getMapHtml = (isDark: boolean, localized: any) => `
 `;
 
 export default function BusBoardScreen() {
+  const { width, height } = useWindowDimensions();
   const { sharedStop, sharedLine, vehicle, time: sharedTime, date: sharedDate, linkVisit } = useLocalSearchParams<{
     sharedStop?: string; sharedLine?: string; vehicle?: string; time?: string; date?: string; linkVisit?: string;
   }>();
@@ -703,7 +702,7 @@ export default function BusBoardScreen() {
   const [selectedArrival, setSelectedArrival] = useState<BusArrival | null>(null);
 
   // Bottom Sheet Dimensions & Calculations
-  const SHEET_HEIGHT = Dimensions.get('window').height * 0.75;
+  const SHEET_HEIGHT = Math.max(280, height * 0.75);
   const COLLAPSED_HEIGHT = 280;
   const MIN_HEIGHT = 100;
   
@@ -713,8 +712,16 @@ export default function BusBoardScreen() {
     minimized: SHEET_HEIGHT - MIN_HEIGHT
   };
 
+  const sheetMetricsRef = useRef({ sheetHeight: SHEET_HEIGHT, snapPoints });
+  sheetMetricsRef.current = { sheetHeight: SHEET_HEIGHT, snapPoints };
+
   const translateY = useRef(new Animated.Value(snapPoints.collapsed)).current;
   const lastTranslatedY = useRef(snapPoints.collapsed);
+
+  useEffect(() => {
+    lastTranslatedY.current = snapPoints.collapsed;
+    translateY.setValue(snapPoints.collapsed);
+  }, [SHEET_HEIGHT]);
 
   // PanResponder to handle Bottom Sheet dragging
   const panResponder = useRef(
@@ -728,16 +735,18 @@ export default function BusBoardScreen() {
         translateY.setValue(0);
       },
       onPanResponderMove: (evt, gestureState) => {
+        const { sheetHeight } = sheetMetricsRef.current;
         const nextValue = gestureState.dy;
         const absolutePos = lastTranslatedY.current + nextValue;
-        if (absolutePos >= 0 && absolutePos <= SHEET_HEIGHT) {
+        if (absolutePos >= 0 && absolutePos <= sheetHeight) {
           translateY.setValue(nextValue);
         }
       },
       onPanResponderRelease: (evt, gestureState) => {
+        const { snapPoints: currentSnapPoints } = sheetMetricsRef.current;
         translateY.flattenOffset();
         const finalY = lastTranslatedY.current + gestureState.dy;
-        const orderedSnapPoints = [snapPoints.expanded, snapPoints.collapsed, snapPoints.minimized];
+        const orderedSnapPoints = [currentSnapPoints.expanded, currentSnapPoints.collapsed, currentSnapPoints.minimized];
         const currentIndex = orderedSnapPoints.reduce((bestIndex, point, index) =>
           Math.abs(point - lastTranslatedY.current) < Math.abs(orderedSnapPoints[bestIndex] - lastTranslatedY.current) ? index : bestIndex, 0);
         const passedSwipeThreshold = Math.abs(gestureState.dy) >= 24 || Math.abs(gestureState.vy) >= 0.12;
@@ -1853,6 +1862,7 @@ export default function BusBoardScreen() {
               style={[
                 styles.bottomSheet, 
                 { 
+                  height: SHEET_HEIGHT,
                   backgroundColor: colors.surface, 
                   borderColor: colors.border,
                   transform: [{ translateY }]
@@ -2514,7 +2524,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: Dimensions.get('window').height * 0.75,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     shadowColor: '#000',

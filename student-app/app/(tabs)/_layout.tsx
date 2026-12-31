@@ -1,7 +1,7 @@
 import { useStoreUpdateAvailable } from '../../hooks/useStoreUpdateAvailable';
 import { Tabs, router } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { View, Text, Animated, StyleSheet, Easing, Pressable, Platform, Dimensions, LayoutChangeEvent } from 'react-native';
+import { View, Text, Animated, StyleSheet, Easing, Pressable, Platform, LayoutChangeEvent, useWindowDimensions } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import React, { useRef, useEffect, useState } from 'react';
 import { useQuickActionRouting } from '../../lib/quickActions';
@@ -12,11 +12,9 @@ import { GlassBackground, isNativeLiquidGlassAvailable } from '../../components/
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, LinearGradient as SvgLinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const TAB_BAR_SCALE = 0.9;
 const TAB_BAR_WIDTH_SCALE = 0.80;
 const TAB_BAR_BASE_INSET = 25;
-const TAB_BAR_HORIZONTAL_INSET = TAB_BAR_BASE_INSET + (SCREEN_WIDTH - TAB_BAR_BASE_INSET * 2) * ((1 - TAB_BAR_WIDTH_SCALE) / 2);
 const TAB_BAR_HEIGHT = 68 * TAB_BAR_SCALE;
 const TAB_BAR_RADIUS = TAB_BAR_HEIGHT / 2;
 const SLIDER_TAB_INSET = 7 * TAB_BAR_SCALE;
@@ -26,8 +24,6 @@ const SLIDER_RADIUS = SLIDER_HEIGHT / 2;
 const SLIDER_PRESS_GROWTH = 0.2;
 const DOCK_CONTENT_HORIZONTAL_PADDING = 8;
 const DOCK_VISUAL_SIDE_INSET = DOCK_CONTENT_HORIZONTAL_PADDING;
-const INITIAL_TAB_BAR_WIDTH = SCREEN_WIDTH - TAB_BAR_HORIZONTAL_INSET * 2;
-const INITIAL_DOCK_CONTENT_WIDTH = INITIAL_TAB_BAR_WIDTH - DOCK_CONTENT_HORIZONTAL_PADDING * 2;
 const TAB_HIT_SLOP = { top: 12, bottom: 12, left: 0, right: 0 };
 
 const BOOTSTRAP_TAB_ICONS = {
@@ -402,6 +398,10 @@ function NativeIOSTabs({
 }
 
 export default function TabsLayout() {
+  const { width: screenWidth } = useWindowDimensions();
+  const tabBarHorizontalInset = TAB_BAR_BASE_INSET + (screenWidth - TAB_BAR_BASE_INSET * 2) * ((1 - TAB_BAR_WIDTH_SCALE) / 2);
+  const initialTabBarWidth = screenWidth - tabBarHorizontalInset * 2;
+  const initialDockContentWidth = initialTabBarWidth - DOCK_CONTENT_HORIZONTAL_PADDING * 2;
   const { colors, t, isDark, tabBarStyle, glassOpacityLevel, tabOpacities, setTabGestureActive } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -414,12 +414,12 @@ export default function TabsLayout() {
 
   // Liquid glass animations state
   const [activeIndex, setActiveIndex] = useState(0);
-  const [tabBarWidth, setTabBarWidth] = useState(INITIAL_TAB_BAR_WIDTH);
+  const [tabBarWidth, setTabBarWidth] = useState(initialTabBarWidth);
   const [isDragging, setIsDragging] = useState(false);
   const [isSliderPressed, setIsSliderPressed] = useState(false);
 
   // Math variables for concentric capsule alignment
-  const tabWidthVal = INITIAL_DOCK_CONTENT_WIDTH / 4;
+  const tabWidthVal = initialDockContentWidth / 4;
   const initialSliderWidth = tabWidthVal - SLIDER_TAB_INSET;
   const initialHalfWidth = initialSliderWidth / 2;
   const initialSliderCenterX = DOCK_CONTENT_HORIZONTAL_PADDING + (0.5 * tabWidthVal);
@@ -429,13 +429,18 @@ export default function TabsLayout() {
   const rightPosition = useSharedValue(initialSliderCenterX + initialHalfWidth);
   const glowColorProgress = useSharedValue(0);
   const sliderPressProgress = useSharedValue(0);
-  const tabBarWidthShared = useSharedValue(INITIAL_TAB_BAR_WIDTH);
+  const tabBarWidthShared = useSharedValue(initialTabBarWidth);
   const activeIndexShared = useSharedValue(0);
   const dragStartCenterX = useSharedValue(initialSliderCenterX);
   const dragTargetIndex = useSharedValue(0);
 
   const prevIndexRef = useRef(0);
   const isDraggingRef = useRef(false);
+
+  useEffect(() => {
+    setTabBarWidth(initialTabBarWidth);
+    tabBarWidthShared.value = initialTabBarWidth;
+  }, [initialTabBarWidth, tabBarWidthShared]);
 
   const setSliderPressed = (pressed: boolean) => {
     setIsSliderPressed(pressed);
@@ -674,8 +679,8 @@ export default function TabsLayout() {
   const tabStyle = USE_GLASSMORPHISM ? {
     position: 'absolute' as const,
     bottom: Platform.OS === 'ios' ? 24 : Math.max(8, insets.bottom),
-    left: TAB_BAR_HORIZONTAL_INSET,
-    right: TAB_BAR_HORIZONTAL_INSET,
+    left: tabBarHorizontalInset,
+    right: tabBarHorizontalInset,
     borderRadius: TAB_BAR_RADIUS,
     height: TAB_BAR_HEIGHT,
     backgroundColor: 'transparent',

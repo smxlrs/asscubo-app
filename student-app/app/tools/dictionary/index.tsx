@@ -9,7 +9,6 @@ import {
   FlatList,
   ActivityIndicator,
   Keyboard,
-  Dimensions,
   StatusBar,
 } from 'react-native';
 import { router, useFocusEffect, usePreventRemove } from 'expo-router';
@@ -30,7 +29,6 @@ import {
 } from '../../../lib/db';
 import { hasBundledDictionaryIndex, warmBundledDictionaryIndex } from '../../../lib/dictionaryIndex';
 
-const { width } = Dimensions.get('window');
 const HISTORY_LIMIT = 20;
 const HISTORY_KEY = 'user_dictionary_history';
 
